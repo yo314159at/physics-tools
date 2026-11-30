@@ -37,6 +37,8 @@ A collection of interactive physics demos for **classroom projection**, mostly h
 ├── js/site.js          window.Site: loads fonts + Phosphor icons, builds header/dock buttons/Read more lightbox, KaTeX, catalog filter
 ├── js/sim.js           window.Sim: timeline, handles, graph dock, controls, readouts, toolbar, playbar, helpers
 ├── demos/<id>.html     one self-contained page per demo
+├── js/fbd/             modular, JSDoc-typed free-body diagram editor (classic scripts; no build step)
+├── tests/fbd-core.test.js   dependency-free model and geometry tests (`node --test`)
 ├── CNAME, LICENSE, .gitignore
 ```
 
@@ -462,6 +464,8 @@ print('errors:', errs)
 - Be **additive and backwards compatible**: new optional options, new helpers; do not rename or remove existing ones.
 - After any change, re-open **one analytic** (`projectile-motion`) and **one numeric** (`spring-mass`) demo and run the checklist above.
 - Keep the file headers' API comments current and update this document in the same change.
+
+The free-body diagram editor is an exception to the one-file-per-demo convention: its UI is in `demos/free-body-diagram.html`, while reusable editor behavior lives in `js/fbd/`. The page loads these browser-native classic scripts in order: `types`, `model`, `geometry`, `render`, `commands`, `io`, `panels`, `tools`, `interaction`, `main`. Edit the source files directly; no generated bundle or compile step is used. See `js/fbd/README.md` for the item/tool/command extension pattern.
 
 ---
 
