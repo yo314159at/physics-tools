@@ -338,7 +338,7 @@ No `aspect`: fills its parent (use for the stage). With `aspect`: width follows 
 
 ### `Site`
 
-`Site.math(el)` (re-render KaTeX in dynamically inserted content), `Site.openMore(tabIndex?)`, `Site.toggleDock(name)`, `Site.onTheme(fn)`, `Site.config` (site title, versions; the site name is changed in `CONFIG` at the top of `js/site.js`).
+`Site.loadKatex()` (load the pinned KaTeX renderer and stylesheet without Auto-Render), `Site.math(el)` (render `$…$`, `$$…$$`, `\(...\)`, `\[...\]` in dynamically inserted content), `Site.openMore(tabIndex?)`, `Site.toggleDock(name)`, `Site.onTheme(fn)`, `Site.config` (site title, versions; the site name is changed in `CONFIG` at the top of `js/site.js`).
 
 ---
 
@@ -466,7 +466,7 @@ print('errors:', errs)
 - After any change, re-open **one analytic** (`projectile-motion`) and **one numeric** (`spring-mass`) demo and run the checklist above.
 - Keep the file headers' API comments current and update this document in the same change.
 
-The free-body diagram editor is a standalone tool rather than a demo: its UI is in `tools/free-body-diagram.html`, linked from `index.html` but not registered in the demo catalog. Reusable editor behavior lives in `js/fbd/`. The page loads these browser-native classic scripts in order: `types`, `model`, `geometry`, `render`, `commands`, `io`, `panels`, `tools`, `interaction`, `main`. Keep the reference editor's tool rail, action bar, canvas/status strip and resizable inspector/layers layout while using the shared site theme. Vector and line endpoints attach to nearby shapes; arrowheads snap to host outlines. Labels support KaTeX with a readable source-text fallback. Edit the source files directly; no generated bundle or compile step is used. See `js/fbd/README.md` for the item/tool/command extension pattern.
+The free-body diagram editor is a standalone tool rather than a demo: its UI is in `tools/free-body-diagram.html`, linked from `index.html` but not registered in the demo catalog. Reusable editor behavior lives in `js/fbd/`. The page loads these browser-native classic scripts in order: `types`, `model`, `geometry`, `render`, `commands`, `io`, `panels`, `tools`, `interaction`, `main`. Keep the reference editor's tool rail, action bar, canvas/status strip and resizable inspector/layers layout while using the shared site theme. Keep tool buttons visible without a scrolling rail, and use anchored popovers for snapping, view, file and export options. Vector and line endpoints attach to nearby shapes; arrowheads snap to host outlines. Labels use the pinned KaTeX renderer with a readable source-text fallback. Edit the source files directly; no generated bundle or compile step is used. See `js/fbd/README.md` for the item/tool/command extension pattern.
 
 ---
 

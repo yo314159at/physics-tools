@@ -13,11 +13,14 @@ endpoint connected; this snapping is independent of the grid-snap toggle.
 
 The page keeps the reference editor's tool rail, action bar, canvas/status strip,
 and resizable properties/layers panels, styled with the shared site tokens and
-buttons. Drag on empty canvas to show a marquee selection; right-click (or
+buttons. The tool rail remains visible without scrolling. Snapping, view, file,
+and export controls open anchored option popovers. Drag on empty canvas to show
+a marquee selection; right-click (or
 long-press on touch) for object actions. Inspector controls apply to the
 diagram: arrowhead styles, line dashes, and surface hatching direction are all
-editable. Labels accept KaTeX input; if its CDN is unavailable, the source text
-remains visible and editable.
+editable. Labels accept raw TeX or `$…$` / `$$…$$`-delimited math and render
+through the site's pinned KaTeX loader; if its CDN is unavailable or the TeX is
+invalid, the source text remains visible and editable.
 
 ## Modules
 

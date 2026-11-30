@@ -44,22 +44,50 @@
   }
 
   /* ---------- KaTeX (lazy, pinned) ---------- */
-  let katexP = null;
+  let katexP = null, katexAutoRenderP = null;
   function loadKatex() {
+    if (window.katex) return Promise.resolve(window.katex);
     if (katexP) return katexP;
     const base = `https://cdn.jsdelivr.net/npm/katex@${CONFIG.katexVersion}/dist/`;
-    addCss(base + 'katex.min.css');
+    const cssUrl = base + 'katex.min.css';
+    const style = [...document.querySelectorAll('link[rel="stylesheet"]')].find((link) => link.href === cssUrl);
+    const css = style
+      ? Promise.resolve()
+      : new Promise((res, rej) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet'; link.href = cssUrl;
+        link.onload = res; link.onerror = () => rej(new Error('Failed to load ' + cssUrl));
+        document.head.appendChild(link);
+      });
     const load = (src) => new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = src; s.onload = res; s.onerror = () => rej(new Error('Failed to load ' + src));
       document.head.appendChild(s);
     });
-    katexP = load(base + 'katex.min.js').then(() => load(base + 'contrib/auto-render.min.js'));
+    katexP = Promise.all([css, load(base + 'katex.min.js')]).then(() => {
+      if (!window.katex || typeof window.katex.renderToString !== 'function') throw new Error('KaTeX loaded without its renderer');
+      return window.katex;
+    });
+    katexP = katexP.catch((error) => { katexP = null; throw error; });
     return katexP;
+  }
+  function loadKatexAutoRender() {
+    if (window.renderMathInElement) return Promise.resolve();
+    if (!katexAutoRenderP) {
+      const base = `https://cdn.jsdelivr.net/npm/katex@${CONFIG.katexVersion}/dist/`;
+      katexAutoRenderP = loadKatex().then(() => new Promise((res, rej) => {
+        const script = document.createElement('script');
+        script.src = base + 'contrib/auto-render.min.js';
+        script.onload = res;
+        script.onerror = () => rej(new Error('Failed to load ' + script.src));
+        document.head.appendChild(script);
+      })).catch((error) => { katexAutoRenderP = null; throw error; });
+    }
+    return katexAutoRenderP;
   }
   /** Render $...$, $$...$$, \(...\), \[...\] inside `el` (default: whole page). Safe to call repeatedly. */
   function math(el) {
-    return loadKatex().then(() => window.renderMathInElement(el || document.body, {
+    return loadKatexAutoRender().then(() => window.renderMathInElement(el || document.body, {
       delimiters: [
         { left: '$$', right: '$$', display: true }, { left: '\\[', right: '\\]', display: true },
         { left: '$', right: '$', display: false }, { left: '\\(', right: '\\)', display: false }
@@ -279,7 +307,7 @@
   }
 
   window.Site = {
-    config: CONFIG, esc, math, meta, openMore, toggleDock,
+    config: CONFIG, esc, loadKatex, math, meta, openMore, toggleDock,
     onTheme(fn) { themeListeners.push(fn); }
   };
 

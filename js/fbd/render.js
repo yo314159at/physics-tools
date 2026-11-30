@@ -5,6 +5,16 @@
   const XHTML = 'http://www.w3.org/1999/xhtml';
   const labelCache = new Map();
   let katexRequested = false;
+  const mathSource = (text) => {
+    const value = text.trim();
+    const delimiters = [['$$', '$$', true], ['\\[', '\\]', true], ['$', '$', false], ['\\(', '\\)', false]];
+    for (const [left, right, displayMode] of delimiters) {
+      if (value.startsWith(left) && value.endsWith(right) && value.length >= left.length + right.length) {
+        return { tex: value.slice(left.length, -right.length), displayMode };
+      }
+    }
+    return { tex: value, displayMode: false };
+  };
   const svg = (name, attrs) => {
     const node = document.createElementNS(NS, name);
     Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, String(value)));
@@ -31,22 +41,23 @@
   };
   const mathMarkup = (text) => {
     if (!window.katex) {
-      if (!katexRequested && window.Site && window.Site.math) {
+      if (!katexRequested && window.Site && (window.Site.loadKatex || window.Site.math)) {
         katexRequested = true;
-        const probe = document.createElement('span');
-        probe.textContent = '\\(x\\)';
-        window.Site.math(probe).then(() => {
-          if (window.katex) {
-            labelCache.clear();
-            FBD.render();
-          }
+        const load = window.Site.loadKatex
+          ? window.Site.loadKatex()
+          : window.Site.math(document.createElement('span'));
+        Promise.resolve(load).then(() => {
+          if (window.katex) { labelCache.clear(); FBD.render(); }
+        }).catch((error) => {
+          FBD.setStatus('LaTeX rendering is unavailable: ' + error.message, true);
         });
       }
       return null;
     }
     if (labelCache.has(text)) return labelCache.get(text);
     try {
-      const markup = window.katex.renderToString(text, { throwOnError: true, output: 'html' });
+      const { tex, displayMode } = mathSource(text);
+      const markup = window.katex.renderToString(tex, { throwOnError: true, output: 'html', displayMode });
       const measure = document.createElement('span');
       measure.className = 'fbd-label-math';
       measure.style.cssText = 'position:fixed;left:-10000px;top:0;font-size:16px;visibility:hidden';
@@ -101,7 +112,7 @@
     content.setAttribute('xmlns', XHTML);
     content.setAttribute('style', `width:100%;height:100%;font-size:${metrics.size}px;color:${FBD.cssColor(color)};pointer-events:all`);
     content.style.cursor = 'move';
-    if (metrics.markup && !metrics.markup.error) content.innerHTML = metrics.markup;
+    if (metrics.markup && !metrics.markup.error) content.innerHTML = metrics.markup.markup;
     else {
       const text = document.createElementNS(XHTML, 'span');
       text.className = metrics.markup ? 'fbd-label-error' : '';
@@ -262,7 +273,21 @@
     const view = FBD.state.view, sx = Math.max(.2, Math.min(5, view.z));
     world.replaceChildren();
     const grid = svg('g', { transform: 'translate(' + view.x + ' ' + view.y + ') scale(' + sx + ')' });
-    grid.append(svg('rect', { x: (-view.x / sx) - 10000, y: (-view.y / sx) - 10000, width: 20000, height: 20000, fill: 'url(#fbd-grid)' }));
+    const gridPattern = document.getElementById('fbd-grid');
+    const gridPath = gridPattern && gridPattern.querySelector('path');
+    if (gridPattern && gridPath) {
+      gridPattern.setAttribute('width', FBD.state.grid);
+      gridPattern.setAttribute('height', FBD.state.grid);
+      gridPath.setAttribute('d', 'M' + FBD.state.grid + ' 0H0V' + FBD.state.grid);
+    }
+    if (FBD.state.showGrid) {
+      grid.append(svg('rect', { x: (-view.x / sx) - 10000, y: (-view.y / sx) - 10000, width: 20000, height: 20000, fill: 'url(#fbd-grid)' }));
+    }
+    if (FBD.state.showAxes) {
+      const left = -view.x / sx, top = -view.y / sx, right = (width - view.x) / sx, bottom = (height - view.y) / sx;
+      if (top <= 0 && bottom >= 0) grid.append(svg('line', { x1: left, y1: 0, x2: right, y2: 0, stroke: 'var(--muted)', 'stroke-width': 1 / sx, opacity: .7, 'pointer-events': 'none' }));
+      if (left <= 0 && right >= 0) grid.append(svg('line', { x1: 0, y1: top, x2: 0, y2: bottom, stroke: 'var(--muted)', 'stroke-width': 1 / sx, opacity: .7, 'pointer-events': 'none' }));
+    }
     const scene = svg('g', { transform: 'translate(' + view.x + ' ' + view.y + ') scale(' + sx + ')' });
     const defs = svg('defs');
     const items = FBD.state.items.filter((item) => !FBD.isHidden(item));
@@ -312,7 +337,8 @@
     world.append(grid, defs, scene);
     if (FBD.renderPanels) FBD.renderPanels();
   };
-  FBD.exportSvg = function () {
+  FBD.exportSvg = function (options) {
+    const exportOptions = Object.assign({}, FBD.state.exportOptions, options || {});
     const doc = document.createElementNS(NS, 'svg');
     doc.setAttribute('xmlns', NS);
     const content = document.createElementNS(NS, 'g');
@@ -332,13 +358,46 @@
     doc.setAttribute('width', String(Math.ceil(width)));
     doc.setAttribute('height', String(Math.ceil(height)));
     const style = document.createElementNS(NS, 'style');
-    const tokens = ['c1', 'c2', 'c3', 'c4', 'c5', 'sim-ink', 'sim-bg', 'surface-2', 'muted', 'text', 'accent'];
+    const tokens = ['c1', 'c2', 'c3', 'c4', 'c5', 'sim-ink', 'sim-grid', 'sim-bg', 'surface-2', 'muted', 'text', 'accent'];
     const katexVersion = window.Site && window.Site.config && window.Site.config.katexVersion;
     style.textContent = (katexVersion ? `@import url("https://cdn.jsdelivr.net/npm/katex@${katexVersion}/dist/katex.min.css");` : '') +
       ':root{' + tokens.map((token) => '--' + token + ':' + getComputedStyle(document.documentElement).getPropertyValue('--' + token)).join(';') + '}';
-    const bg = document.createElementNS(NS, 'rect');
-    bg.setAttribute('x', String(x)); bg.setAttribute('y', String(y)); bg.setAttribute('width', String(width)); bg.setAttribute('height', String(height)); bg.setAttribute('fill', 'var(--sim-bg)');
-    doc.append(style, defs, bg, content);
+    const background = document.createElementNS(NS, 'rect');
+    background.setAttribute('x', String(x)); background.setAttribute('y', String(y)); background.setAttribute('width', String(width)); background.setAttribute('height', String(height));
+    background.setAttribute('fill', exportOptions.background === 'transparent' ? 'none' : exportOptions.background === 'site' ? 'var(--sim-bg)' : '#fff');
+    if (exportOptions.grid) {
+      const gridPattern = document.createElementNS(NS, 'pattern');
+      gridPattern.setAttribute('id', 'fbd-export-grid');
+      gridPattern.setAttribute('width', String(FBD.state.grid)); gridPattern.setAttribute('height', String(FBD.state.grid));
+      gridPattern.setAttribute('patternUnits', 'userSpaceOnUse');
+      const gridPath = document.createElementNS(NS, 'path');
+      gridPath.setAttribute('d', 'M' + FBD.state.grid + ' 0H0V' + FBD.state.grid);
+      gridPath.setAttribute('fill', 'none'); gridPath.setAttribute('stroke', 'var(--sim-grid)'); gridPath.setAttribute('stroke-width', '1');
+      gridPattern.append(gridPath); defs.append(gridPattern);
+    }
+    const exportGrid = exportOptions.grid
+      ? document.createElementNS(NS, 'rect')
+      : null;
+    if (exportGrid) {
+      exportGrid.setAttribute('x', String(x)); exportGrid.setAttribute('y', String(y));
+      exportGrid.setAttribute('width', String(width)); exportGrid.setAttribute('height', String(height));
+      exportGrid.setAttribute('fill', 'url(#fbd-export-grid)');
+    }
+    const axes = document.createElementNS(NS, 'g');
+    if (exportOptions.axes) {
+      for (const [x1, y1, x2, y2] of [[x, 0, x + width, 0], [0, y, 0, y + height]]) {
+        if (x1 === x2 && (x1 < x || x1 > x + width)) continue;
+        if (y1 === y2 && (y1 < y || y1 > y + height)) continue;
+        const axis = document.createElementNS(NS, 'line');
+        axis.setAttribute('x1', String(x1)); axis.setAttribute('y1', String(y1));
+        axis.setAttribute('x2', String(x2)); axis.setAttribute('y2', String(y2));
+        axis.setAttribute('stroke', 'var(--muted)'); axis.setAttribute('stroke-width', '1'); axis.setAttribute('opacity', '.7');
+        axes.append(axis);
+      }
+    }
+    doc.append(style, defs, background);
+    if (exportGrid) doc.append(exportGrid);
+    doc.append(axes, content);
     return new XMLSerializer().serializeToString(doc);
   };
 })(window.FBD = window.FBD || {});

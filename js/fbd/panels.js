@@ -3,7 +3,104 @@
 
   const properties = document.getElementById('fbd-properties');
   const layers = document.getElementById('fbd-layers');
+  const popover = document.getElementById('fbd-popover');
   let inputId = 0;
+  let openPopoverAnchor = null;
+  const closePopover = (restoreFocus) => {
+    if (!openPopoverAnchor) return;
+    openPopoverAnchor.setAttribute('aria-expanded', 'false');
+    const anchor = openPopoverAnchor;
+    openPopoverAnchor = null;
+    popover.hidden = true;
+    popover.replaceChildren();
+    if (restoreFocus) anchor.focus();
+  };
+  const menuHeading = (title) => {
+    const heading = document.createElement('h3');
+    heading.id = 'fbd-popover-title';
+    heading.textContent = title;
+    popover.append(heading);
+  };
+  const menuSection = (title) => {
+    const label = document.createElement('div');
+    label.className = 'fbd-menu-section';
+    label.textContent = title;
+    popover.append(label);
+  };
+  const menuToggle = (labelText, value, onChange) => {
+    const row = document.createElement('div'), label = document.createElement('span'), button = document.createElement('button');
+    row.className = 'fbd-menu-row'; label.textContent = labelText;
+    button.type = 'button'; button.className = 'fbd-toggle'; button.setAttribute('role', 'switch');
+    button.setAttribute('aria-label', labelText);
+    const update = (active) => {
+      button.setAttribute('aria-checked', String(active));
+      button.classList.toggle('on', active);
+    };
+    update(value);
+    button.addEventListener('click', () => { onChange(!button.classList.contains('on')); update(!button.classList.contains('on')); });
+    row.append(label, button);
+    popover.append(row);
+  };
+  const menuSegments = (labelText, choices, selected, onChange) => {
+    const row = document.createElement('div'), label = document.createElement('span'), options = document.createElement('div');
+    row.className = 'fbd-menu-segment-row'; label.textContent = labelText;
+    options.className = 'fbd-menu-segments'; options.setAttribute('role', 'group'); options.setAttribute('aria-label', labelText);
+    choices.forEach(([value, text]) => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'btn small';
+      button.textContent = text; button.setAttribute('aria-pressed', String(value === selected));
+      button.addEventListener('click', () => onChange(value));
+      options.append(button);
+    });
+    row.append(label, options);
+    popover.append(row);
+  };
+  const menuAction = (labelText, icon, action) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'btn small fbd-menu-action';
+    if (icon) {
+      const glyph = document.createElement('i'); glyph.className = 'ph ' + icon; glyph.setAttribute('aria-hidden', 'true');
+      button.append(glyph);
+    }
+    button.append(document.createTextNode(labelText));
+    button.addEventListener('click', () => { closePopover(); action(); });
+    popover.append(button);
+  };
+  const openPopover = (anchor, title, build) => {
+    if (openPopoverAnchor === anchor) { closePopover(false); return; }
+    closePopover(false);
+    openPopoverAnchor = anchor;
+    anchor.setAttribute('aria-expanded', 'true');
+    popover.replaceChildren();
+    popover.setAttribute('aria-labelledby', 'fbd-popover-title');
+    menuHeading(title);
+    build();
+    popover.hidden = false;
+    const rect = anchor.getBoundingClientRect(), box = popover.getBoundingClientRect();
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - box.width - 8));
+    const top = rect.bottom + box.height + 8 <= window.innerHeight
+      ? rect.bottom + 5
+      : Math.max(8, rect.top - box.height - 5);
+    popover.style.left = left + 'px';
+    popover.style.top = top + 'px';
+  };
+  const refreshPopover = () => {
+    if (!openPopoverAnchor) return;
+    const anchor = openPopoverAnchor;
+    const menu = anchor.id;
+    const title = menu === 'fbd-snap-menu' ? 'Snapping options'
+      : menu === 'fbd-view-menu' ? 'View options'
+        : menu === 'fbd-file-menu' ? 'Diagram file'
+          : menu === 'fbd-export-menu' ? 'Export options' : 'Presets';
+    openPopoverAnchor = null;
+    openPopover(anchor, title, () => {
+      if (menu === 'fbd-snap-menu') buildSnapMenu();
+      else if (menu === 'fbd-view-menu') buildViewMenu();
+      else if (menu === 'fbd-file-menu') buildFileMenu();
+      else if (menu === 'fbd-export-menu') buildExportMenu();
+      else buildPresetMenu();
+    });
+  };
   const setField = (item, key, value, title) => FBD.transact(title || 'Edit ' + key, () => {
     if (value === undefined || value === '' || value === false) delete item[key];
     else item[key] = value;
@@ -209,12 +306,13 @@
     renderLayers();
     document.getElementById('fbd-undo').disabled = FBD.state.undo.length === 0;
     document.getElementById('fbd-redo').disabled = FBD.state.redo.length === 0;
+    document.getElementById('fbd-zoom').textContent = Math.round(FBD.state.view.z * 100) + '%';
     document.querySelectorAll('[data-tool]').forEach((button) => {
       const active = button.dataset.tool === FBD.state.tool;
       button.setAttribute('aria-pressed', String(active));
       button.classList.toggle('primary', active);
     });
-    document.getElementById('fbd-snap').setAttribute('aria-pressed', String(FBD.state.snap));
+    document.getElementById('fbd-snap-menu').setAttribute('aria-pressed', String(FBD.state.snap || FBD.state.attachSnap));
     document.getElementById('fbd-components').disabled = !(FBD.state.selection.length === 1 && FBD.state.selection[0].t === 'arrow');
     document.getElementById('fbd-group').disabled = FBD.state.selection.filter((item) => item.t !== 'comp').length < 2;
     document.getElementById('fbd-ungroup').disabled = !FBD.state.selection.some((item) => item.g);
@@ -224,6 +322,80 @@
     const hint = document.getElementById('fbd-hint');
     if (tool && hint) hint.textContent = tool.hint;
   };
+  const buildSnapMenu = () => {
+    menuToggle('Snap to grid', FBD.state.snap, (value) => { FBD.state.snap = value; FBD.render(); });
+    menuToggle('Attach to shapes', FBD.state.attachSnap, (value) => { FBD.state.attachSnap = value; FBD.render(); });
+    const hint = document.createElement('p');
+    hint.className = 'fbd-menu-hint'; hint.textContent = 'Shape attachments keep vector and line endpoints connected while objects move.';
+    popover.append(hint);
+  };
+  const buildViewMenu = () => {
+    menuSection('Grid spacing');
+    menuSegments('Grid size', [[10, '10'], [20, '20'], [25, '25'], [40, '40']], FBD.state.grid, (value) => {
+      FBD.state.grid = value; FBD.render(); refreshPopover();
+    });
+    menuToggle('Show grid', FBD.state.showGrid, (value) => { FBD.state.showGrid = value; FBD.render(); });
+    menuToggle('Show axes', FBD.state.showAxes, (value) => { FBD.state.showAxes = value; FBD.render(); });
+    menuSection('View');
+    menuAction('Reset view', 'ph-frame-corners', () => { FBD.state.view = { x: 0, y: 0, z: 1 }; FBD.render(); });
+    menuAction('Zoom to fit', 'ph-corners-out', FBD.fitView);
+  };
+  const buildFileMenu = () => {
+    menuAction('Open diagram…', 'ph-folder-open', () => document.getElementById('fbd-file').click());
+    menuAction('Save diagram as JSON…', 'ph-floppy-disk', FBD.saveFile);
+    const hint = document.createElement('p');
+    hint.className = 'fbd-menu-hint'; hint.textContent = 'Changes are also saved automatically in this browser.';
+    popover.append(hint);
+  };
+  const buildExportMenu = () => {
+    const options = FBD.state.exportOptions;
+    menuSection('PNG scale');
+    menuSegments('Scale', [[1, '1×'], [2, '2×'], [4, '4×'], [8, '8×']], options.scale, (value) => {
+      options.scale = value; refreshPopover();
+    });
+    menuSection('Background');
+    menuSegments('Background', [['white', 'White'], ['site', 'Theme'], ['transparent', 'None']], options.background, (value) => {
+      options.background = value; refreshPopover();
+    });
+    menuToggle('Include grid', options.grid, (value) => { options.grid = value; });
+    menuToggle('Include axes', options.axes, (value) => { options.axes = value; });
+    const separator = document.createElement('hr');
+    separator.className = 'fbd-menu-divider'; popover.append(separator);
+    menuAction('Download SVG', 'ph-file-svg', FBD.exportSvgFile);
+    menuAction('Download PNG', 'ph-file-png', FBD.exportPngFile);
+  };
+  const buildPresetMenu = () => {
+    menuSection('Examples');
+    ['Block on a surface', 'Block on an incline', 'Hanging mass'].forEach((name) => {
+      menuAction(name, 'ph-shapes', () => FBD.insertPreset(name));
+    });
+    const saved = FBD.listPresets();
+    if (saved.length) {
+      menuSection('Saved presets');
+      saved.forEach((name) => menuAction(name, 'ph-bookmark-simple', () => FBD.insertPreset(name)));
+    }
+    menuSection('Save selection');
+    const save = document.createElement('button');
+    save.type = 'button'; save.className = 'btn small fbd-menu-action';
+    save.textContent = 'Save selection as preset…'; save.disabled = !FBD.state.selection.length;
+    save.addEventListener('click', () => {
+      const name = window.prompt('Name this preset');
+      if (name && name.trim()) FBD.saveSelectionPreset(name.trim());
+      closePopover();
+    });
+    popover.append(save);
+  };
+  const bindPopover = (id, title, build) => {
+    const anchor = document.getElementById(id);
+    anchor.addEventListener('click', () => openPopover(anchor, title, build));
+  };
+  const resetZoom = () => {
+    const canvas = document.getElementById('fbd-canvas'), view = FBD.state.view;
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const center = { x: (width / 2 - view.x) / view.z, y: (height / 2 - view.y) / view.z };
+    FBD.state.view = { x: width / 2 - center.x, y: height / 2 - center.y, z: 1 };
+    FBD.render();
+  };
   FBD.mountPanels = function () {
     FBD.subscribe(() => FBD.render());
     resizePanels();
@@ -232,21 +404,20 @@
     }));
     document.getElementById('fbd-undo').addEventListener('click', FBD.undo);
     document.getElementById('fbd-redo').addEventListener('click', FBD.redo);
-    document.getElementById('fbd-snap').addEventListener('click', () => { FBD.state.snap = !FBD.state.snap; FBD.render(); });
     document.getElementById('fbd-fit').addEventListener('click', FBD.fitView);
-    document.getElementById('fbd-reset-view').addEventListener('click', () => { FBD.state.view = { x: 0, y: 0, z: 1 }; FBD.render(); });
+    document.getElementById('fbd-zoom').addEventListener('click', resetZoom);
     document.getElementById('fbd-new').addEventListener('click', () => {
       if (FBD.state.items.length && !window.confirm('Discard the current diagram? Undo will restore it.')) return;
       FBD.transact('New diagram', () => { FBD.state.items = []; FBD.state.selection = []; });
     });
-    document.getElementById('fbd-open').addEventListener('click', () => document.getElementById('fbd-file').click());
     document.getElementById('fbd-file').addEventListener('change', (event) => {
       const file = event.target.files && event.target.files[0]; event.target.value = '';
       if (file) FBD.loadFile(file);
     });
-    document.getElementById('fbd-save').addEventListener('click', FBD.saveFile);
-    document.getElementById('fbd-export-svg').addEventListener('click', FBD.exportSvgFile);
-    document.getElementById('fbd-export-png').addEventListener('click', FBD.exportPngFile);
+    bindPopover('fbd-snap-menu', 'Snapping options', buildSnapMenu);
+    bindPopover('fbd-view-menu', 'View options', buildViewMenu);
+    bindPopover('fbd-file-menu', 'Diagram file', buildFileMenu);
+    bindPopover('fbd-export-menu', 'Export options', buildExportMenu);
     document.getElementById('fbd-duplicate').addEventListener('click', () => FBD.runCommand('duplicate'));
     document.getElementById('fbd-delete').addEventListener('click', () => FBD.runCommand('delete'));
     document.getElementById('fbd-raise').addEventListener('click', () => FBD.runCommand('raise'));
@@ -256,24 +427,15 @@
     document.getElementById('fbd-components').addEventListener('click', () => FBD.runCommand('components'));
     document.getElementById('fbd-flip-horizontal').addEventListener('click', () => FBD.runCommand('flip-horizontal'));
     document.getElementById('fbd-flip-vertical').addEventListener('click', () => FBD.runCommand('flip-vertical'));
-    document.getElementById('fbd-preset-menu').addEventListener('click', () => {
-      const previous = document.querySelector('.fbd-preset-menu');
-      if (previous) { previous.remove(); return; }
-      const menu = document.createElement('div'); menu.className = 'fbd-preset-menu'; menu.setAttribute('role', 'menu');
-      const names = ['Block on a surface', 'Block on an incline', 'Hanging mass', ...FBD.listPresets()];
-      names.forEach((name) => {
-        const button = document.createElement('button'); button.className = 'btn small'; button.type = 'button'; button.textContent = name;
-        button.addEventListener('click', () => { FBD.insertPreset(name); menu.remove(); });
-        menu.append(button);
-      });
-      const save = document.createElement('button'); save.type = 'button'; save.className = 'btn small'; save.textContent = 'Save selection as preset…';
-      save.disabled = !FBD.state.selection.length;
-      save.addEventListener('click', () => {
-        const name = window.prompt('Name this preset');
-        if (name && name.trim()) FBD.saveSelectionPreset(name.trim());
-        menu.remove();
-      });
-      menu.append(save); document.querySelector('.fbd-canvas-wrap').append(menu);
+    bindPopover('fbd-preset-menu', 'Presets', buildPresetMenu);
+    document.addEventListener('pointerdown', (event) => {
+      if (!openPopoverAnchor || popover.contains(event.target) || openPopoverAnchor.contains(event.target)) return;
+      closePopover(false);
     });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && openPopoverAnchor) { closePopover(true); event.stopPropagation(); }
+    });
+    window.addEventListener('resize', () => closePopover(false));
+    window.addEventListener('scroll', () => closePopover(false), true);
   };
 })(window.FBD = window.FBD || {});

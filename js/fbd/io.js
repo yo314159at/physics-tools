@@ -82,7 +82,7 @@
     image.onload = () => {
       const box = document.createElement('canvas'), svgNode = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
       const width = Number(svgNode.getAttribute('width')), height = Number(svgNode.getAttribute('height'));
-      const scale = 2;
+      const scale = Math.max(1, Number(FBD.state.exportOptions.scale) || 2);
       box.width = Math.ceil(width * scale); box.height = Math.ceil(height * scale);
       const context = box.getContext('2d');
       if (!context) { FBD.setStatus('PNG export is unavailable in this browser.', true); return; }

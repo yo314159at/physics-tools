@@ -107,7 +107,7 @@
     }
   };
   const addAttachment = (point, target) => {
-    const item = FBD.attachmentTarget(point, 14 / FBD.state.view.z, target);
+    const item = FBD.state.attachSnap && FBD.attachmentTarget(point, 14 / FBD.state.view.z, target);
     if (!item) return { x: point.x, y: point.y };
     return { s: item.id, x: point.x, y: point.y };
   };
@@ -326,7 +326,7 @@
         if (drag.end === 'a') { drag.item.x1 = point.x; drag.item.y1 = point.y; }
         else { drag.item.x2 = point.x; drag.item.y2 = point.y; }
       } else {
-        const candidate = FBD.attachmentTarget(point, 14 / FBD.state.view.z, drag.item);
+        const candidate = FBD.state.attachSnap && FBD.attachmentTarget(point, 14 / FBD.state.view.z, drag.item);
         const endpoint = candidate ? { s: candidate.id, x: point.x, y: point.y } : point;
         drag.item[drag.end] = { ...endpoint };
       }
