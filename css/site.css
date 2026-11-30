@@ -158,6 +158,7 @@ main { max-inline-size: 76rem; margin-inline: auto; padding: 1rem clamp(1rem, 4v
 
 /* ---------- demo page: one full-viewport app, no page scrolling ---------- */
 body.demo { block-size: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+body.fbd-tool { block-size: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 .app { flex: 1; min-block-size: 0; display: flex; position: relative; overflow: hidden; }
 .stage-wrap { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
 .stage { position: relative; flex: 1; min-block-size: 0; background: var(--sim-bg); overflow: hidden; }
@@ -294,7 +295,6 @@ details.reveal summary { cursor: pointer; font-weight: 600; color: var(--accent)
 .fbd-canvas-wrap { flex: 1; min-inline-size: 0; min-block-size: 0; position: relative; overflow: hidden; background: var(--sim-bg); }
 .fbd-canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; user-select: none; cursor: crosshair; }
 .fbd-canvas text { font-family: var(--font); user-select: none; }
-.fbd-grid-bg { pointer-events: none; }
 .fbd-canvas-hint, .fbd-canvas-status { position: absolute; z-index: 1; padding: .28rem .65rem; border: 1px solid var(--border); border-radius: 999px; background: var(--glass); color: var(--muted); font-size: .75rem; pointer-events: none; box-shadow: var(--shadow); }
 .fbd-canvas-hint { inset: auto auto .6rem .65rem; }
 .fbd-canvas-status { inset: .6rem auto auto 50%; transform: translateX(-50%); color: var(--text); }

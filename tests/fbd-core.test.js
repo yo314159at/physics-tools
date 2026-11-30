@@ -20,6 +20,21 @@ test('attached vectors terminate at the shape edge', () => {
   assert.deepEqual(end, { x: 50, y: 100 });
 });
 
+test('object attachment snapping finds shape interiors and nearby rotated edges', () => {
+  FBD.state.items = [
+    { id: 1, t: 'rect', x: 0, y: 0, w: 20, h: 10, rot: 45 },
+    { id: 2, t: 'point', x: 100, y: 0 }
+  ];
+  assert.equal(FBD.attachmentTarget({ x: 0, y: 0 }, 5).id, 1);
+  const edge = FBD.rotate({ x: 20, y: 0 }, { x: 0, y: 0 }, 45);
+  assert.equal(FBD.attachmentTarget({ x: edge.x + 4, y: edge.y }, 5).id, 1);
+  assert.equal(FBD.attachmentTarget({ x: 100, y: 0 }, 5).id, 2);
+  assert.equal(FBD.attachmentTarget({ x: 50, y: 50 }, 5), null);
+  const vector = { id: 3, t: 'arrow', a: { s: 1, x: 0, y: 0 }, b: { x: 50, y: 0 } };
+  const attachedEnd = FBD.ends(vector)[0], expected = FBD.rotate({ x: 10, y: -10 }, { x: 0, y: 0 }, 45);
+  assert.ok(Math.abs(attachedEnd.x - expected.x) < 1e-8 && Math.abs(attachedEnd.y - expected.y) < 1e-8);
+});
+
 test('line intersection and angle measurement use the smaller angle', () => {
   FBD.state.items = [
     { id: 1, t: 'surface', x1: -10, y1: 0, x2: 10, y2: 0 },

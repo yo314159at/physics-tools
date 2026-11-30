@@ -10,7 +10,7 @@
     { id: 'ellipse', name: 'Ellipse', key: 'E', icon: 'circle', hint: 'Drag to draw an ellipse' },
     { id: 'surface', name: 'Surface', key: 'G', icon: 'wall', hint: 'Drag to draw a surface' },
     { id: 'line', name: 'Line', key: 'L', icon: 'line-segment', hint: 'Drag between points or shapes to draw a line' },
-    { id: 'arrow', name: 'Force vector', key: 'A', icon: 'arrow-up-right', hint: 'Drag to draw a force vector' },
+    { id: 'arrow', name: 'Force vector', key: 'A', icon: 'arrow-up-right', hint: 'Drag to draw a force vector; endpoints snap to objects' },
     { id: 'spring', name: 'Spring', key: 'S', icon: 'wave-triangle', hint: 'Drag between points or shapes to draw a spring' },
     { id: 'chev', name: 'Arrowhead', key: 'H', icon: 'caret-up', hint: 'Click a line or shape outline to add an arrowhead' },
     { id: 'angle', name: 'Angle', key: 'N', icon: 'angle', hint: 'Click two lines to measure their angle' },

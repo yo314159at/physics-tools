@@ -124,6 +124,32 @@
     }
     return p.x >= item.x - 10 && p.x <= item.x + 10 && p.y >= item.y - 10 && p.y <= item.y + 10;
   };
+  FBD.attachmentTarget = function (point, tolerance, excluded) {
+    let target = null, nearest = Infinity;
+    for (let i = FBD.state.items.length - 1; i >= 0; i--) {
+      const item = FBD.state.items[i];
+      if (item === excluded || FBD.isHidden(item) || !['rect', 'ellipse', 'point'].includes(item.t)) continue;
+      let distance;
+      if (item.t === 'point') {
+        distance = Math.max(0, hypot(point.x - item.x, point.y - item.y) - 6);
+      } else {
+        const q = rotate(point, center(item), -(item.rot || 0));
+        const dx = Math.abs(q.x - item.x), dy = Math.abs(q.y - item.y);
+        const w = Math.max(1, item.w), h = Math.max(1, item.h);
+        if (item.t === 'rect') {
+          distance = hypot(Math.max(0, dx - w), Math.max(0, dy - h));
+        } else {
+          const radius = Math.sqrt((dx / w) ** 2 + (dy / h) ** 2);
+          distance = Math.max(0, radius - 1) * Math.min(w, h);
+        }
+      }
+      if (distance <= tolerance && distance < nearest) {
+        nearest = distance;
+        target = item;
+      }
+    }
+    return target;
+  };
   FBD.intersection = function (first, second) {
     const ends = (item) => item.t === 'surface' ? [{ x: item.x1, y: item.y1 }, { x: item.x2, y: item.y2 }] : FBD.ends(item);
     const [a, b] = ends(first), [c, d] = ends(second);

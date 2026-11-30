@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free-body Diagram Editor</title>
+<title>Free-body Diagram Editor · Physics Tools</title>
 <script>(function(){try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}})()</script>
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
@@ -17,47 +17,8 @@
 <script src="../js/fbd/tools.js" defer></script>
 <script src="../js/fbd/interaction.js" defer></script>
 <script src="../js/fbd/main.js" defer></script>
-<script type="application/json" id="demo-meta">
-{
-  "id": "free-body-diagram",
-  "title": "Free-body Diagram Editor",
-  "summary": "Draw a system and add force vectors, components, surfaces and labels to build a clear free-body diagram.",
-  "topic": "mechanics",
-  "level": "high-school",
-  "order": 30
-}
-</script>
 </head>
-<body class="demo fbd-page">
-
-<div id="more" hidden>
-  <section data-title="Predict first" data-icon="ph-question">
-    <p class="predict-q">A block rests on a horizontal table. Which forces belong on the block's free-body diagram?</p>
-    <details class="reveal"><summary>Show the answer</summary>
-      <p>The table's normal force points up and gravity points down. The table and Earth are not part of the isolated block, and the forces must not be drawn on those objects.</p></details>
-  </section>
-  <section data-title="What to notice" data-icon="ph-eye">
-    <ul>
-      <li>Each force vector starts on the isolated object; its direction and length encode direction and relative magnitude.</li>
-      <li>Normal force is perpendicular to the contact surface, while friction is parallel to it.</li>
-      <li>Components are a second way to describe one force, not additional forces acting on the object.</li>
-    </ul>
-    <div class="callout misconception"><strong>Common mistake.</strong> Do not include forces the object exerts on its surroundings in its own free-body diagram.</div>
-  </section>
-  <section data-title="The physics" data-icon="ph-function">
-    <p>A free-body diagram isolates one object and shows every external force acting on it. For translational motion, Newton's second law is the vector equation</p>
-    $$\sum \vec F = m\vec a,\qquad \vec F = (F_x,F_y)$$
-    <p>Vector components are projections onto the chosen axes. Diagram arrow lengths use a shared scale (pixels per force unit); they do not determine the physics unless that scale is stated.</p>
-  </section>
-  <section data-title="Try this" data-icon="ph-flag">
-    <ol>
-      <li>Start with the block-on-a-surface preset. Identify the interaction that causes each arrow.</li>
-      <li>Rotate the surface and add a normal force. Check that it remains perpendicular to the surface.</li>
-      <li>Select a vector and turn on its components. Explain why the dashed construction lines are not extra forces.</li>
-      <li>Save a diagram as JSON, then load it again or export a clean SVG for a worksheet.</li>
-    </ol>
-  </section>
-</div>
+<body class="fbd-tool fbd-page">
 
 <div class="fbd-app">
   <header class="fbd-topbar" aria-label="Diagram actions">
@@ -103,7 +64,6 @@
             <path d="M20 0H0V20" fill="none" stroke="var(--sim-grid)" stroke-width="1"></path>
           </pattern>
         </defs>
-        <rect class="fbd-grid-bg" width="100%" height="100%" fill="url(#fbd-grid)"></rect>
         <g id="fbd-world"></g>
       </svg>
       <div class="fbd-canvas-hint" id="fbd-hint">Choose a tool, or start with a preset. Drag to draw; select and drag to arrange.</div>

@@ -185,6 +185,7 @@
 
   function buildChrome() {
     const isDemo = document.body.classList.contains('demo');
+    const isTool = document.body.classList.contains('fbd-tool');
     const isCatalog = document.querySelector('.chips') && document.querySelector('.catalog');
     const m = meta();
     const rootPath = root.dataset.root || '';
@@ -194,11 +195,15 @@
       header.innerHTML = brandHtml() +
         `<nav class="breadcrumbs" aria-label="Breadcrumb"><i class="ph ph-caret-right breadcrumb-separator" aria-hidden="true"></i><a href="/demos">Interactive Demos</a><i class="ph ph-caret-right" aria-hidden="true"></i><div class="breadcrumb-current-wrap"><button class="breadcrumb-current" type="button" aria-haspopup="menu" aria-expanded="false"><span aria-current="page">${esc((m && m.title) || '')}</span><i class="ph ph-caret-down" aria-hidden="true"></i></button><div class="breadcrumb-menu" role="menu" hidden></div></div></nav>` +
         '<div class="header-actions"></div>';
+    } else if (isTool) {
+      header.innerHTML = brandHtml() +
+        '<nav class="breadcrumbs" aria-label="Breadcrumb"><i class="ph ph-caret-right breadcrumb-separator" aria-hidden="true"></i><span aria-current="page">Free-body Diagram Editor</span></nav>' +
+        '<div class="spacer"></div>' + themeBtn;
     } else if (isCatalog) {
       header.innerHTML = brandHtml() +
         '<nav class="breadcrumbs" aria-label="Breadcrumb"><i class="ph ph-caret-right breadcrumb-separator" aria-hidden="true"></i><span aria-current="page">Interactive Demos</span></nav>' +
         '<div class="spacer"></div>' + themeBtn;
-    } else {
+    } else if (!isTool) {
       header.innerHTML = brandHtml() + '<div class="spacer"></div>' + themeBtn;
     }
     document.body.prepend(header);

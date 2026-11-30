@@ -1,10 +1,15 @@
 # Free-body diagram editor
 
 The editor is plain JavaScript with JSDoc types. Each file is a small classic
-script that extends `window.FBD`; `demos/free-body-diagram.html` lists them in
-dependency order. This keeps the page static, works from `file://`, and needs
-no bundler, server, or runtime package. `types.js` documents the shared v1
-document and item fields.
+script that extends `window.FBD`; `tools/free-body-diagram.html` lists them in
+dependency order. The editor is linked from the home page as a tool, separate
+from the interactive demo catalog. This keeps the page static, works from
+`file://`, and needs no bundler, server, or runtime package. `types.js`
+documents the shared v1 document and item fields.
+
+Vector and line endpoints attach to nearby rectangles, ellipses, and points.
+Attachments track the target object, so moving or resizing the shape keeps the
+endpoint connected; this snapping is independent of the grid-snap toggle.
 
 ## Modules
 
