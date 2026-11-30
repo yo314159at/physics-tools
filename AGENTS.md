@@ -37,9 +37,9 @@ A collection of interactive physics demos for **classroom projection**, mostly h
 ├── js/site.js          window.Site: loads fonts + Phosphor icons, builds header/dock buttons/Read more lightbox, KaTeX, catalog filter
 ├── js/sim.js           window.Sim: timeline, handles, graph dock, controls, readouts, toolbar, playbar, helpers
 ├── demos/<id>.html     one self-contained page per demo
-├── tools/free-body-diagram.html  standalone free-body diagram editor, linked from the home page
-├── js/fbd/             modular, JSDoc-typed free-body diagram editor (classic scripts; no build step)
-├── tests/fbd-core.test.js   dependency-free model and geometry tests (`node --test`)
+├── free-body-diagram.html  standalone reference-style editor, linked from the home page
+├── js/fbd/             legacy modular prototype (not loaded by the editor page)
+├── tests/fbd-core.test.js   dependency-free legacy model and geometry tests (`node --test`)
 ├── CNAME, LICENSE, .gitignore
 ```
 
@@ -466,7 +466,7 @@ print('errors:', errs)
 - After any change, re-open **one analytic** (`projectile-motion`) and **one numeric** (`spring-mass`) demo and run the checklist above.
 - Keep the file headers' API comments current and update this document in the same change.
 
-The free-body diagram editor is a standalone tool rather than a demo: its UI is in `tools/free-body-diagram.html`, linked from `index.html` but not registered in the demo catalog. Reusable editor behavior lives in `js/fbd/`. The page loads these browser-native classic scripts in order: `types`, `model`, `geometry`, `render`, `commands`, `io`, `panels`, `tools`, `interaction`, `main`. Keep the reference editor's tool rail, action bar, canvas/status strip and resizable inspector/layers layout while using the shared site theme. Keep tool buttons visible without a scrolling rail, and use anchored popovers for snapping, view, file and export options. Vector and line endpoints attach to nearby shapes; arrowheads snap to host outlines. Labels use the pinned KaTeX renderer with a readable source-text fallback. Edit the source files directly; no generated bundle or compile step is used. See `js/fbd/README.md` for the item/tool/command extension pattern.
+The free-body diagram editor is a standalone tool rather than a demo: its self-contained reference implementation is `free-body-diagram.html` at the repository root, linked from `index.html` but not registered in the demo catalog. It keeps the original editor's toolbar, canvas/status strip, inspector/layers layout, popovers, export preview, shape groups, vector components and vector addition. Its shell uses the shared site header, footer, theme tokens and styles; MathJax renders labels. The unused modular prototype remains in `js/fbd/` with legacy core tests, but it is not loaded by the page. Keep changes to the editor in the root HTML file unless the user asks to resume modularizing it.
 
 ---
 

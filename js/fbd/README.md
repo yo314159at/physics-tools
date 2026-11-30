@@ -1,26 +1,12 @@
-# Free-body diagram editor
+# Legacy modular prototype
 
-The editor is plain JavaScript with JSDoc types. Each file is a small classic
-script that extends `window.FBD`; `tools/free-body-diagram.html` lists them in
-dependency order. The editor is linked from the home page as a tool, separate
-from the interactive demo catalog. This keeps the page static, works from
-`file://`, and needs no bundler, server, or runtime package. `types.js`
-documents the shared v1 document and item fields.
+The active editor is the self-contained reference implementation in
+`/free-body-diagram.html`. This directory is retained only for its earlier
+modular model, geometry, and command prototype; the page does not load it.
+Avoid adding features here unless modularization is requested again.
 
-Vector and line endpoints attach to nearby rectangles, ellipses, and points.
-Attachments track the target object, so moving or resizing the shape keeps the
-endpoint connected; this snapping is independent of the grid-snap toggle.
-
-The page keeps the reference editor's tool rail, action bar, canvas/status strip,
-and resizable properties/layers panels, styled with the shared site tokens and
-buttons. The tool rail remains visible without scrolling. Snapping, view, file,
-and export controls open anchored option popovers. Drag on empty canvas to show
-a marquee selection; right-click (or
-long-press on touch) for object actions. Inspector controls apply to the
-diagram: arrowhead styles, line dashes, and surface hatching direction are all
-editable. Labels accept raw TeX or `$…$` / `$$…$$`-delimited math and render
-through the site's pinned KaTeX loader; if its CDN is unavailable or the TeX is
-invalid, the source text remains visible and editable.
+The prototype has no build step. Its dependency-free model tests remain
+available with `node --test tests/fbd-core.test.js`.
 
 ## Modules
 
