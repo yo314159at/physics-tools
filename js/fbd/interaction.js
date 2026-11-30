@@ -3,7 +3,9 @@
 
   const canvas = document.getElementById('fbd-canvas');
   const textInput = document.getElementById('fbd-text-input');
+  const contextMenu = document.getElementById('fbd-context-menu');
   let drag = null, spaceDown = false, clip = null;
+  let longPressTimer = 0, longPressStart = null;
   const screenPoint = (event) => {
     const box = canvas.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -27,6 +29,69 @@
   const selectedGroup = (item) => item.g
     ? FBD.state.items.filter((row) => row.g === item.g && !FBD.isHidden(row))
     : [item];
+  const finishTool = () => {
+    FBD.state.tool = 'select';
+    FBD.state.chevPreview = null;
+  };
+  const closeContextMenu = () => {
+    contextMenu.hidden = true;
+    contextMenu.replaceChildren();
+  };
+  const showContextMenu = (clientX, clientY, point) => {
+    closeContextMenu();
+    const target = hit(point);
+    if (target) {
+      if (!FBD.state.selection.includes(target)) FBD.select(selectedGroup(target));
+    } else if (FBD.state.selection.length) FBD.select([]);
+    const selection = FBD.state.selection;
+    const addItem = (label, shortcut, action, disabled) => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.setAttribute('role', 'menuitem'); button.disabled = !!disabled;
+      button.textContent = label;
+      if (shortcut) {
+        const key = document.createElement('span');
+        key.textContent = shortcut;
+        button.append(key);
+      }
+      button.addEventListener('click', () => { closeContextMenu(); action(); });
+      contextMenu.append(button);
+    };
+    const separator = () => contextMenu.append(document.createElement('hr'));
+    const paste = () => { if (clip) FBD.pasteItems(clip, point); };
+    if (selection.length) {
+      addItem('Cut', 'Ctrl+X', () => { clip = FBD.copySelection(); FBD.runCommand('delete'); });
+      addItem('Copy', 'Ctrl+C', () => { clip = FBD.copySelection(); });
+    }
+    addItem('Paste', 'Ctrl+V', paste, !clip);
+    if (selection.length) {
+      separator();
+      addItem('Duplicate', 'Ctrl+D', () => FBD.runCommand('duplicate'));
+      addItem('Delete', 'Delete', () => FBD.runCommand('delete'));
+      separator();
+      addItem('Bring forward', '', () => FBD.runCommand('raise'));
+      addItem('Send backward', '', () => FBD.runCommand('lower'));
+      addItem('Flip horizontal', 'Shift+H', () => FBD.runCommand('flip-horizontal'));
+      addItem('Flip vertical', 'Shift+V', () => FBD.runCommand('flip-vertical'));
+      separator();
+      addItem('Group', 'Ctrl+G', () => FBD.runCommand('group'), selection.filter((item) => item.t !== 'comp').length < 2);
+      addItem('Ungroup', 'Ctrl+Shift+G', () => FBD.runCommand('ungroup'), !selection.some((item) => item.g));
+      const unlock = selection.every((item) => item.lock);
+      addItem(unlock ? 'Unlock' : 'Lock', '', () => FBD.transact(unlock ? 'Unlock objects' : 'Lock objects', () => {
+        selection.forEach((item) => { if (unlock) delete item.lock; else item.lock = true; });
+      }));
+      addItem('Hide', '', () => {
+        FBD.transact('Hide objects', () => selection.forEach((item) => { item.hid = true; }));
+        FBD.state.selection = [];
+        FBD.render();
+      });
+    }
+    contextMenu.hidden = false;
+    const rect = contextMenu.getBoundingClientRect();
+    contextMenu.style.left = Math.max(4, Math.min(clientX, window.innerWidth - rect.width - 4)) + 'px';
+    contextMenu.style.top = Math.max(4, Math.min(clientY, window.innerHeight - rect.height - 4)) + 'px';
+    const first = contextMenu.querySelector('button:not(:disabled)');
+    if (first) first.focus();
+  };
   const moveItem = (item, original, dx, dy) => {
     if (item.t === 'surface') {
       item.x1 = original.x1 + dx; item.x2 = original.x2 + dx;
@@ -57,7 +122,10 @@
     const value = textInput.value.trim();
     textInput.hidden = true;
     FBD.state.editingLabel = null;
-    if (!commit) { if (!item.label) FBD.state.items = FBD.state.items.filter((row) => row !== item); FBD.render(); return; }
+    if (!commit) {
+      if (!item.label) FBD.state.items = FBD.state.items.filter((row) => row !== item);
+      finishTool(); FBD.render(); return;
+    }
     if (item.label !== value) {
       if (FBD.state.items.includes(item)) {
         FBD.transact('Edit label', () => { if (value) item.label = value; else delete item.label; });
@@ -65,6 +133,8 @@
         FBD.transact('Add label', () => { item.label = value; FBD.state.items.push(item); FBD.state.selection = [item]; });
       }
     } else FBD.render();
+    finishTool();
+    FBD.render();
   };
   FBD.editLabel = function (item, point) {
     FBD.state.editingLabel = item;
@@ -99,6 +169,8 @@
       const item = FBD.createItem('angle', 0, 0, { ra: first.id, rb: line.id, label: 'θ', val: true });
       FBD.state.items.push(item); FBD.state.selection = [item];
     });
+    finishTool();
+    FBD.render();
   };
   const createDraft = (tool, point) => {
     if (tool === 'surface') return FBD.createItem(tool, point.x, point.y, { x1: point.x, y1: point.y, x2: point.x, y2: point.y });
@@ -117,6 +189,7 @@
   const addOnClick = (tool, point, target) => {
     if (tool === 'point') {
       FBD.transact('Add point', () => { const item = FBD.createItem('point', point.x, point.y); FBD.state.items.push(item); FBD.state.selection = [item]; });
+      finishTool(); FBD.render();
     } else if (tool === 'text') {
       const item = FBD.createItem('text', point.x, point.y, { label: '' });
       FBD.state.selection = [item]; FBD.editLabel(item, point);
@@ -130,39 +203,51 @@
         FBD.state.items.splice(insertAt, 0, item);
         FBD.state.selection = [item];
       });
+      finishTool(); FBD.render();
     } else if (tool === 'chev') {
-      if (!target || !['line', 'arrow', 'spring', 'surface', 'rect', 'ellipse'].includes(target.t)) { FBD.setStatus('Select a line, vector, spring, surface or shape outline.', true); return; }
-      const b = FBD.bounds(target), u = target.t === 'rect' || target.t === 'ellipse' ? Math.PI * 1.5 : .72;
+      const nearest = FBD.chevTarget(point, 14 / FBD.state.view.z);
+      if (!nearest) { FBD.setStatus('Click a line, vector, spring, surface or shape outline.', true); return; }
       FBD.transact('Add arrowhead', () => {
-        const item = FBD.createItem('chev', 0, 0, { host: target.id, u, sz: 12 });
+        const item = FBD.createItem('chev', 0, 0, { host: nearest.host.id, u: nearest.u, sz: 12 });
         FBD.state.items.push(item); FBD.state.selection = [item];
       });
-      void b;
+      finishTool(); FBD.render();
     }
   };
-  const itemEnd = (item, point, shift) => {
-    const start = item.a && item.a.x !== undefined ? item.a : point;
+  const itemEnd = (item, point, shift, anchor) => {
+    const start = anchor || point;
     const end = shift ? snapDirection(start, point) : point;
     return addAttachment(end, item);
   };
-  const completeDraft = (draft, start, end, shift) => {
+  const completeDraft = (draft, start, end, shift, fromCorner) => {
     if (draft.t === 'rect' || draft.t === 'ellipse') {
-      draft.x = (start.x + end.x) / 2; draft.y = (start.y + end.y) / 2;
-      draft.w = Math.max(4, Math.abs(end.x - start.x) / 2); draft.h = Math.max(4, Math.abs(end.y - start.y) / 2);
+      let dx = end.x - start.x, dy = end.y - start.y;
+      if (shift) {
+        const size = Math.max(Math.abs(dx), Math.abs(dy));
+        dx = Math.sign(dx || 1) * size; dy = Math.sign(dy || 1) * size;
+      }
+      if (fromCorner) {
+        draft.x = start.x + dx / 2; draft.y = start.y + dy / 2;
+        draft.w = Math.max(4, Math.abs(dx) / 2); draft.h = Math.max(4, Math.abs(dy) / 2);
+      } else {
+        draft.x = start.x; draft.y = start.y;
+        draft.w = Math.max(4, Math.abs(dx)); draft.h = Math.max(4, Math.abs(dy));
+      }
     } else if (draft.t === 'surface') {
-      draft.x2 = end.x; draft.y2 = end.y;
+      const finish = shift ? snapDirection(start, end) : end;
+      draft.x2 = finish.x; draft.y2 = finish.y;
     } else {
-      draft.b = itemEnd(draft, end, shift);
+      draft.b = itemEnd(draft, end, shift, start);
     }
   };
   const pointerDown = (event) => {
     if (event.button !== 0 && event.button !== 1 && !spaceDown) return;
     canvas.setPointerCapture(event.pointerId);
-    const screen = screenPoint(event), point = snapPoint(worldPoint(event), event.shiftKey), view = FBD.state.view;
+    const screen = screenPoint(event), rawPoint = worldPoint(event), point = snapPoint(rawPoint, event.shiftKey), view = FBD.state.view;
     if (event.button === 1 || spaceDown) {
       drag = { mode: 'pan', screen, view: { ...view } }; event.preventDefault(); return;
     }
-    const tool = FBD.state.tool, target = hit(point);
+    const tool = FBD.state.tool, target = hit(rawPoint);
     if (tool === 'select') {
       const handle = event.target.closest('[data-handle]');
       if (handle) {
@@ -189,7 +274,7 @@
       }
     }
     if (tool === 'angle') { if (target && ['line', 'arrow', 'surface'].includes(target.t)) addAngle(target); else FBD.setStatus('Select a line or surface.'); return; }
-    if (tool === 'fill' || tool === 'chev') { addOnClick(tool, point, target); return; }
+    if (tool === 'fill' || tool === 'chev') { addOnClick(tool, rawPoint, target); return; }
     if (tool === 'point' || tool === 'text') { addOnClick(tool, point, target); return; }
     if (tool === 'select') {
       if (target) {
@@ -198,12 +283,13 @@
         else if (!selection.includes(target)) selection = selectedGroup(target);
         FBD.select(selection);
         const moving = FBD.state.selection.filter((item) => !item.lock && !FBD.isHidden(item));
-        drag = {
-          mode: 'move', point, before: FBD.snapshot(), originals: new Map(moving.map((item) => [item.id, FBD.clone(item)]))
-        };
+        drag = target.t === 'chev' && !target.lock
+          ? { mode: 'chev', item: target, before: FBD.snapshot() }
+          : { mode: 'move', point, before: FBD.snapshot(), originals: new Map(moving.map((item) => [item.id, FBD.clone(item)])) };
       } else {
         if (!event.shiftKey) FBD.select([]);
         drag = { mode: 'marquee', point, end: point, base: FBD.state.selection.slice() };
+        FBD.state.marquee = { x1: point.x, y1: point.y, x2: point.x, y2: point.y };
       }
       event.preventDefault(); return;
     }
@@ -211,8 +297,18 @@
     if (draft) { drag = { mode: 'draw', tool, point, start: point, draft, shift: event.shiftKey }; FBD.state.preview = draft; FBD.render(); }
   };
   const pointerMove = (event) => {
-    if (!drag) return;
-    const screen = screenPoint(event), point = snapPoint(worldPoint(event), event.shiftKey);
+    const screen = screenPoint(event), rawPoint = worldPoint(event), point = snapPoint(rawPoint, event.shiftKey);
+    if (!drag) {
+      if (FBD.state.tool === 'chev') {
+        const preview = FBD.chevTarget(rawPoint, 14 / FBD.state.view.z);
+        const current = FBD.state.chevPreview;
+        if ((preview && (!current || preview.host !== current.host || Math.abs(preview.u - current.u) > 1e-4)) || (!preview && current)) {
+          FBD.state.chevPreview = preview;
+          FBD.render();
+        }
+      }
+      return;
+    }
     if (drag.mode === 'pan') {
       FBD.state.view.x = drag.view.x + screen.x - drag.screen.x;
       FBD.state.view.y = drag.view.y + screen.y - drag.screen.y;
@@ -222,6 +318,9 @@
         const item = FBD.byId(id);
         if (item) moveItem(item, original, dx, dy);
       });
+    } else if (drag.mode === 'chev') {
+      const host = FBD.byId(drag.item.host), nearest = host && FBD.chevParameter(host, rawPoint);
+      if (nearest) drag.item.u = nearest.u;
     } else if (drag.mode === 'endpoint') {
       if (drag.item.t === 'surface') {
         if (drag.end === 'a') { drag.item.x1 = point.x; drag.item.y1 = point.y; }
@@ -256,9 +355,10 @@
       if (item.t === 'text') { item.x = original.x + dx; item.y = original.y + dy; }
       else item.lo = { x: (original.lo && original.lo.x || 0) + dx, y: (original.lo && original.lo.y || 0) + dy };
     } else if (drag.mode === 'draw') {
-      completeDraft(drag.draft, drag.start, point, drag.shift);
+      completeDraft(drag.draft, drag.start, point, event.shiftKey, event.ctrlKey || event.metaKey);
     } else if (drag.mode === 'marquee') {
       drag.end = point;
+      FBD.state.marquee = { x1: drag.point.x, y1: drag.point.y, x2: point.x, y2: point.y };
     }
     FBD.render();
   };
@@ -266,15 +366,20 @@
     if (!drag) return;
     const current = drag; drag = null;
     const point = snapPoint(worldPoint(event), event.shiftKey);
-    if (['move', 'endpoint', 'resize', 'rotate', 'label'].includes(current.mode)) FBD.commitFrom(current.before, current.mode === 'move' ? 'Move objects' : current.mode === 'label' ? 'Move label' : 'Edit object');
+    FBD.state.marquee = null;
+    if (['move', 'chev', 'endpoint', 'resize', 'rotate', 'label'].includes(current.mode)) {
+      FBD.commitFrom(current.before, current.mode === 'move' ? 'Move objects' : current.mode === 'label' ? 'Move label' : current.mode === 'chev' ? 'Move arrowhead' : 'Edit object');
+    }
     else if (current.mode === 'draw') {
       FBD.state.preview = null;
       if (Math.hypot(point.x - current.start.x, point.y - current.start.y) > 4) {
-        completeDraft(current.draft, current.start, point, current.shift || event.shiftKey);
+        completeDraft(current.draft, current.start, point, event.shiftKey, event.ctrlKey || event.metaKey);
         FBD.transact('Draw ' + current.tool, () => {
           FBD.addItem(current.draft); FBD.state.selection = [current.draft];
         });
+        finishTool();
       } else FBD.render();
+      FBD.state.chevPreview = null;
     } else if (current.mode === 'marquee') {
       const x1 = Math.min(current.point.x, current.end.x), x2 = Math.max(current.point.x, current.end.x);
       const y1 = Math.min(current.point.y, current.end.y), y2 = Math.max(current.point.y, current.end.y);
@@ -283,12 +388,44 @@
       })());
       FBD.select([...current.base, ...chosen]);
     } else FBD.render();
+    FBD.render();
   };
 
   canvas.addEventListener('pointerdown', pointerDown);
   canvas.addEventListener('pointermove', pointerMove);
   canvas.addEventListener('pointerup', pointerUp);
   canvas.addEventListener('pointercancel', pointerUp);
+  canvas.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    const point = worldPoint(event);
+    showContextMenu(event.clientX, event.clientY, point);
+  });
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
+    clearTimeout(longPressTimer);
+    longPressStart = { x: event.clientX, y: event.clientY, point: worldPoint(event) };
+    const start = longPressStart;
+    longPressTimer = window.setTimeout(() => {
+      longPressTimer = 0;
+      drag = null;
+      FBD.state.marquee = null;
+      FBD.state.preview = null;
+      FBD.render();
+      showContextMenu(start.x, start.y, start.point);
+    }, 550);
+  });
+  const cancelLongPress = (event) => {
+    if (!longPressTimer || !longPressStart) return;
+    if (event && Math.hypot(event.clientX - longPressStart.x, event.clientY - longPressStart.y) < 8) return;
+    clearTimeout(longPressTimer); longPressTimer = 0; longPressStart = null;
+  };
+  canvas.addEventListener('pointermove', cancelLongPress);
+  canvas.addEventListener('pointerup', () => { clearTimeout(longPressTimer); longPressTimer = 0; longPressStart = null; });
+  canvas.addEventListener('pointercancel', () => { clearTimeout(longPressTimer); longPressTimer = 0; longPressStart = null; });
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest('#fbd-context-menu')) closeContextMenu();
+  });
+  window.addEventListener('resize', closeContextMenu);
   canvas.addEventListener('dblclick', (event) => {
     const element = event.target.closest('[data-id]'), item = element && FBD.byId(element.dataset.id);
     if (item) { FBD.select([item]); FBD.editLabel(item, FBD.center(item)); }
@@ -318,17 +455,19 @@
     if (mod && key === 'y') { event.preventDefault(); FBD.redo(); return; }
     if (mod && key === 'd') { event.preventDefault(); FBD.runCommand('duplicate'); return; }
     if (mod && key === 'g') { event.preventDefault(); FBD.runCommand(event.shiftKey ? 'ungroup' : 'group'); return; }
-    if (mod && key === 'c') { clip = JSON.stringify(FBD.state.selection); return; }
-    if (mod && key === 'v' && clip) {
-      const copies = JSON.parse(clip);
-      FBD.transact('Paste objects', () => {
-        const created = copies.map((item) => Object.assign(FBD.clone(item), { id: FBD.state.nextId++, x: (item.x || 0) + 24, y: (item.y || 0) + 24 }));
-        FBD.state.items.push(...created); FBD.state.selection = created;
-      }); return;
+    if (mod && key === 'c') { clip = FBD.copySelection(); return; }
+    if (mod && key === 'x') { clip = FBD.copySelection(); FBD.runCommand('delete'); return; }
+    if (mod && key === 'v') {
+      if (clip) FBD.pasteItems(clip, { x: (canvas.clientWidth / 2 - FBD.state.view.x) / FBD.state.view.z, y: (canvas.clientHeight / 2 - FBD.state.view.y) / FBD.state.view.z });
+      return;
     }
+    if (event.shiftKey && key === 'h') { FBD.runCommand('flip-horizontal'); return; }
+    if (event.shiftKey && key === 'v') { FBD.runCommand('flip-vertical'); return; }
     if (key === 'delete' || key === 'backspace') { event.preventDefault(); FBD.runCommand('delete'); return; }
     if (key === 'escape') {
-      FBD.state.preview = null; FBD.state.angleFirst = null; FBD.state.tool = 'select'; FBD.state.selection = []; FBD.render(); return;
+      closeContextMenu();
+      FBD.state.preview = null; FBD.state.marquee = null; FBD.state.chevPreview = null;
+      FBD.state.angleFirst = null; FBD.state.tool = 'select'; FBD.state.selection = []; FBD.render(); return;
     }
     const tool = Object.values(FBD.tools).find((candidate) => candidate.key.toLowerCase() === key);
     if (tool) { FBD.state.tool = tool.id; FBD.render(); }

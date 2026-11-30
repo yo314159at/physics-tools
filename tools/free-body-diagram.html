@@ -21,28 +21,8 @@
 <body class="fbd-tool fbd-page">
 
 <div class="fbd-app">
-  <header class="fbd-topbar" aria-label="Diagram actions">
-    <div class="fbd-actions">
-      <button class="btn icon" id="fbd-undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="ph ph-arrow-u-up-left"></i></button>
-      <button class="btn icon" id="fbd-redo" type="button" title="Redo (Ctrl+Y)" aria-label="Redo"><i class="ph ph-arrow-u-up-right"></i></button>
-      <span class="fbd-separator" aria-hidden="true"></span>
-      <button class="btn icon" id="fbd-snap" type="button" title="Toggle grid snapping" aria-label="Toggle grid snapping" aria-pressed="true"><i class="ph ph-magnet"></i></button>
-      <button class="btn icon" id="fbd-fit" type="button" title="Zoom to fit" aria-label="Zoom to fit"><i class="ph ph-corners-out"></i></button>
-      <button class="btn icon" id="fbd-reset-view" type="button" title="Reset view" aria-label="Reset view"><i class="ph ph-frame-corners"></i></button>
-    </div>
-    <div class="fbd-actions">
-      <button class="btn small" id="fbd-new" type="button"><i class="ph ph-file-plus"></i><span>New</span></button>
-      <button class="btn small" id="fbd-open" type="button"><i class="ph ph-folder-open"></i><span>Open</span></button>
-      <button class="btn small" id="fbd-save" type="button"><i class="ph ph-floppy-disk"></i><span>Save</span></button>
-      <button class="btn small" id="fbd-export-svg" type="button"><i class="ph ph-file-svg"></i><span>SVG</span></button>
-      <button class="btn small" id="fbd-export-png" type="button"><i class="ph ph-file-png"></i><span>PNG</span></button>
-      <button class="btn small" id="fbd-preset-menu" type="button"><i class="ph ph-shapes"></i><span>Presets</span></button>
-    </div>
-    <input id="fbd-file" type="file" accept=".json,application/json" hidden>
-  </header>
-
-  <div class="fbd-workspace">
-    <nav class="fbd-tools" aria-label="Drawing tools">
+  <nav class="fbd-tools" aria-label="Drawing tools">
+    <div class="fbd-tool-group">
       <button class="btn icon" type="button" data-tool="select" title="Select / move (V)" aria-label="Select / move"><i class="ph ph-cursor"></i></button>
       <button class="btn icon" type="button" data-tool="point" title="Point (P)" aria-label="Point"><i class="ph ph-dot-outline"></i></button>
       <button class="btn icon" type="button" data-tool="rect" title="Rectangle (R)" aria-label="Rectangle"><i class="ph ph-rectangle"></i></button>
@@ -55,7 +35,31 @@
       <button class="btn icon" type="button" data-tool="angle" title="Angle (N)" aria-label="Angle"><i class="ph ph-angle"></i></button>
       <button class="btn icon" type="button" data-tool="fill" title="Fill shape (F)" aria-label="Fill shape"><i class="ph ph-paint-bucket"></i></button>
       <button class="btn icon" type="button" data-tool="text" title="Label (T)" aria-label="Label"><i class="ph ph-text-t"></i></button>
-    </nav>
+    </div>
+    <div class="fbd-tool-group fbd-tool-presets">
+      <button class="btn icon" id="fbd-preset-menu" type="button" title="Presets" aria-label="Presets"><i class="ph ph-shapes"></i></button>
+    </div>
+  </nav>
+
+  <section class="fbd-main">
+    <header class="fbd-topbar" aria-label="Diagram actions">
+      <div class="fbd-actions">
+        <button class="btn icon" id="fbd-undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="ph ph-arrow-u-up-left"></i></button>
+        <button class="btn icon" id="fbd-redo" type="button" title="Redo (Ctrl+Y)" aria-label="Redo"><i class="ph ph-arrow-u-up-right"></i></button>
+        <span class="fbd-separator" aria-hidden="true"></span>
+        <button class="btn icon" id="fbd-snap" type="button" title="Toggle grid snapping" aria-label="Toggle grid snapping" aria-pressed="true"><i class="ph ph-magnet"></i></button>
+        <button class="btn icon" id="fbd-fit" type="button" title="Zoom to fit" aria-label="Zoom to fit"><i class="ph ph-corners-out"></i></button>
+        <button class="btn icon" id="fbd-reset-view" type="button" title="Reset view" aria-label="Reset view"><i class="ph ph-frame-corners"></i></button>
+      </div>
+      <div class="fbd-actions">
+        <button class="btn small" id="fbd-new" type="button"><i class="ph ph-file-plus"></i><span>New</span></button>
+        <button class="btn small" id="fbd-open" type="button"><i class="ph ph-folder-open"></i><span>Open</span></button>
+        <button class="btn small" id="fbd-save" type="button"><i class="ph ph-floppy-disk"></i><span>Save</span></button>
+        <button class="btn small" id="fbd-export-svg" type="button"><i class="ph ph-file-svg"></i><span>SVG</span></button>
+        <button class="btn small" id="fbd-export-png" type="button"><i class="ph ph-file-png"></i><span>PNG</span></button>
+      </div>
+      <input id="fbd-file" type="file" accept=".json,application/json" hidden>
+    </header>
 
     <section class="fbd-canvas-wrap" aria-label="Diagram workspace">
       <svg id="fbd-canvas" class="fbd-canvas" role="application" aria-label="Free-body diagram canvas. Use drawing tools or select and drag objects.">
@@ -66,35 +70,42 @@
         </defs>
         <g id="fbd-world"></g>
       </svg>
-      <div class="fbd-canvas-hint" id="fbd-hint">Choose a tool, or start with a preset. Drag to draw; select and drag to arrange.</div>
-      <div class="fbd-canvas-status" id="fbd-status" role="status" aria-live="polite"></div>
     </section>
+    <footer class="fbd-statusbar">
+      <span id="fbd-hint">Choose a tool, or start with a preset. Drag to draw; select and drag to arrange.</span>
+      <span id="fbd-status" role="status" aria-live="polite"></span>
+    </footer>
+  </section>
 
-    <aside class="fbd-inspector">
-      <section class="fbd-panel">
-        <h2>Properties</h2>
-        <div id="fbd-properties"><p class="fbd-empty">Select an object to edit its properties.</p></div>
-      </section>
-      <section class="fbd-panel fbd-layer-panel">
-        <div class="fbd-panel-heading"><h2>Layers</h2><div class="fbd-layer-actions">
-          <button class="btn icon small" id="fbd-raise" type="button" title="Bring forward" aria-label="Bring forward"><i class="ph ph-arrow-up"></i></button>
-          <button class="btn icon small" id="fbd-lower" type="button" title="Send backward" aria-label="Send backward"><i class="ph ph-arrow-down"></i></button>
-          <button class="btn icon small" id="fbd-duplicate" type="button" title="Duplicate (Ctrl+D)" aria-label="Duplicate"><i class="ph ph-copy"></i></button>
-          <button class="btn icon small" id="fbd-delete" type="button" title="Delete (Delete)" aria-label="Delete"><i class="ph ph-trash"></i></button>
-        </div></div>
-        <ul class="fbd-layers" id="fbd-layers" aria-label="Diagram layers"></ul>
-      </section>
+  <div class="fbd-resize fbd-resize-side" id="fbd-side-resize" role="separator" aria-label="Resize properties panel" aria-orientation="vertical" tabindex="0" title="Drag to resize panel · double-click to reset"></div>
+  <aside class="fbd-inspector">
+    <section class="fbd-panel fbd-properties-panel">
+      <h2>Properties</h2>
+      <div id="fbd-properties"><p class="fbd-empty">Select an object to edit its properties.</p></div>
       <section class="fbd-arrange">
         <h2>Arrange</h2>
         <div class="fbd-arrange-buttons">
+          <button class="btn small" id="fbd-flip-horizontal" type="button" title="Flip horizontal"><i class="ph ph-flip-horizontal"></i><span>Flip H</span></button>
+          <button class="btn small" id="fbd-flip-vertical" type="button" title="Flip vertical"><i class="ph ph-flip-vertical"></i><span>Flip V</span></button>
           <button class="btn small" id="fbd-group" type="button">Group</button>
           <button class="btn small" id="fbd-ungroup" type="button">Ungroup</button>
           <button class="btn small" id="fbd-components" type="button">Components</button>
         </div>
       </section>
-    </aside>
-  </div>
+    </section>
+    <div class="fbd-resize fbd-resize-layers" id="fbd-layer-resize" role="separator" aria-label="Resize layers panel" aria-orientation="horizontal" tabindex="0" title="Drag to resize layers panel · double-click to reset"></div>
+    <section class="fbd-panel fbd-layer-panel">
+      <div class="fbd-panel-heading"><h2>Layers</h2><div class="fbd-layer-actions">
+        <button class="btn icon small" id="fbd-raise" type="button" title="Bring forward" aria-label="Bring forward"><i class="ph ph-arrow-up"></i></button>
+        <button class="btn icon small" id="fbd-lower" type="button" title="Send backward" aria-label="Send backward"><i class="ph ph-arrow-down"></i></button>
+        <button class="btn icon small" id="fbd-duplicate" type="button" title="Duplicate (Ctrl+D)" aria-label="Duplicate"><i class="ph ph-copy"></i></button>
+        <button class="btn icon small" id="fbd-delete" type="button" title="Delete (Delete)" aria-label="Delete"><i class="ph ph-trash"></i></button>
+      </div></div>
+      <ul class="fbd-layers" id="fbd-layers" aria-label="Diagram layers"></ul>
+    </section>
+  </aside>
   <input id="fbd-text-input" class="fbd-inline-input" aria-label="Edit label" hidden>
 </div>
+<div id="fbd-context-menu" class="fbd-context-menu" role="menu" aria-label="Diagram actions" hidden></div>
 </body>
 </html>

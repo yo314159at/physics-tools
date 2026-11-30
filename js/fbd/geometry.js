@@ -71,6 +71,7 @@
     return hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
   };
   FBD.bounds = function (item) {
+    if (item.t === 'text' && FBD.labelBounds) return FBD.labelBounds(item);
     if (item.t === 'point') return [item.x - 6, item.y - 6, item.x + 6, item.y + 6];
     if (item.t === 'rect' || item.t === 'ellipse') {
       const c = center(item), angle = (item.rot || 0) * Math.PI / 180;
@@ -95,9 +96,20 @@
     }
     return [item.x || 0, item.y || 0, item.x || 0, item.y || 0];
   };
+  const shapeBounds = FBD.bounds;
+  FBD.bounds = function (item) {
+    const bounds = shapeBounds(item);
+    if (!FBD.labelBounds || (!item.label && item.t !== 'angle')) return bounds;
+    const label = FBD.labelBounds(item);
+    return [Math.min(bounds[0], label[0]), Math.min(bounds[1], label[1]), Math.max(bounds[2], label[2]), Math.max(bounds[3], label[3])];
+  };
   FBD.hit = function (item, p, tolerance) {
     if (FBD.isHidden(item) || item.lock) return false;
     const tol = tolerance || 8;
+    if ((item.label || item.t === 'angle') && FBD.labelBounds) {
+      const label = FBD.labelBounds(item);
+      if (p.x >= label[0] - tol && p.x <= label[2] + tol && p.y >= label[1] - tol && p.y <= label[3] + tol) return true;
+    }
     if (item.t === 'point') return hypot(p.x - item.x, p.y - item.y) <= tol + 3;
     if (item.t === 'fill') return FBD.pointInPolygon(p, FBD.fillPoints(item));
     if (item.t === 'rect' || item.t === 'ellipse') {
@@ -172,18 +184,107 @@
     if (reverse) delta = delta >= 0 ? delta - Math.PI * 2 : delta + Math.PI * 2;
     return { at, start, end: start + delta, degrees: Math.abs(delta) * 180 / Math.PI };
   };
-  FBD.chevPosition = function (item) {
+  FBD.chevParameter = function (host, point) {
+    if (!host || !['line', 'arrow', 'spring', 'surface', 'rect', 'ellipse'].includes(host.t)) return null;
+    if (host.t === 'rect' || host.t === 'ellipse') {
+      const local = FBD.rotate(point, center(host), -(host.rot || 0)), dx = local.x - host.x, dy = local.y - host.y;
+      let x, y;
+      if (host.t === 'rect') {
+        const w = Math.max(1, host.w), h = Math.max(1, host.h);
+        const candidates = [
+          { x: clamp(dx, -w, w), y: -h },
+          { x: w, y: clamp(dy, -h, h) },
+          { x: clamp(dx, -w, w), y: h },
+          { x: -w, y: clamp(dy, -h, h) }
+        ];
+        const nearest = candidates.reduce((best, candidate) =>
+          hypot(dx - candidate.x, dy - candidate.y) < hypot(dx - best.x, dy - best.y) ? candidate : best);
+        x = nearest.x; y = nearest.y;
+      } else {
+        const w = Math.max(1, host.w), h = Math.max(1, host.h);
+        let angle = Math.atan2(dy, dx);
+        if (hypot(dx, dy) > 1e-8) {
+          let best = Infinity;
+          for (let i = 0; i < 128; i++) {
+            const candidate = -Math.PI + i * Math.PI / 64;
+            const distance = (w * Math.cos(candidate) - dx) ** 2 + (h * Math.sin(candidate) - dy) ** 2;
+            if (distance < best) { best = distance; angle = candidate; }
+          }
+          let left = angle - Math.PI / 64, right = angle + Math.PI / 64;
+          for (let i = 0; i < 24; i++) {
+            const a = left + (right - left) / 3, b = right - (right - left) / 3;
+            const da = (w * Math.cos(a) - dx) ** 2 + (h * Math.sin(a) - dy) ** 2;
+            const db = (w * Math.cos(b) - dx) ** 2 + (h * Math.sin(b) - dy) ** 2;
+            if (da < db) right = b; else left = a;
+          }
+          angle = (left + right) / 2;
+        }
+        x = w * Math.cos(angle); y = h * Math.sin(angle);
+      }
+      const localPoint = { x: host.x + x, y: host.y + y };
+      const position = FBD.rotate(localPoint, center(host), host.rot || 0);
+      const u = host.t === 'ellipse'
+        ? Math.atan2(y / Math.max(1, host.h), x / Math.max(1, host.w))
+        : Math.atan2(y, x);
+      const angle = host.t === 'ellipse' ? u :
+        Math.abs(x / Math.max(1, host.w)) >= Math.abs(y / Math.max(1, host.h))
+          ? (x >= 0 ? Math.PI / 2 : -Math.PI / 2) + (host.rot || 0) * Math.PI / 180
+          : (y >= 0 ? Math.PI : 0) + (host.rot || 0) * Math.PI / 180;
+      const localTangent = host.t === 'ellipse'
+        ? { x: -host.w * Math.sin(u), y: host.h * Math.cos(u) }
+        : { x: Math.cos(angle), y: Math.sin(angle) };
+      const tangent = FBD.rotate(localTangent, { x: 0, y: 0 }, host.rot || 0);
+      return { u, point: position, tangent, distance: hypot(point.x - position.x, point.y - position.y) };
+    }
+    const [a, b] = host.t === 'surface' ? [{ x: host.x1, y: host.y1 }, { x: host.x2, y: host.y2 }] : FBD.ends(host);
+    const dx = b.x - a.x, dy = b.y - a.y, u = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    const position = { x: a.x + dx * u, y: a.y + dy * u };
+    return { u, point: position, tangent: { x: dx, y: dy }, distance: hypot(point.x - position.x, point.y - position.y) };
+  };
+  FBD.chevTarget = function (point, tolerance) {
+    let best = null;
+    FBD.state.items.forEach((host, index) => {
+      if (FBD.isHidden(host) || host.lock) return;
+      const result = FBD.chevParameter(host, point);
+      if (result && result.distance <= tolerance && (!best || result.distance < best.distance || (result.distance === best.distance && index > best.index))) {
+        best = Object.assign({ host, index }, result);
+      }
+    });
+    return best;
+  };
+  FBD.chevFrame = function (item) {
     const host = FBD.byId(item.host);
     if (!host) return null;
     if (host.t === 'rect' || host.t === 'ellipse') {
-      const angle = Number(item.u) || 0, p = host.t === 'ellipse'
-        ? { x: host.x + host.w * Math.cos(angle), y: host.y + host.h * Math.sin(angle) }
-        : { x: host.x + Math.cos(angle) * host.w, y: host.y + Math.sin(angle) * host.h };
-      return FBD.rotate(p, { x: host.x, y: host.y }, host.rot || 0);
+      const angle = Number(item.u) || 0, dx = Math.cos(angle), dy = Math.sin(angle);
+      let local;
+      if (host.t === 'ellipse') local = { x: host.x + host.w * dx, y: host.y + host.h * dy };
+      else {
+        const scale = 1 / Math.max(Math.abs(dx) / Math.max(1, host.w), Math.abs(dy) / Math.max(1, host.h));
+        local = { x: host.x + dx * scale, y: host.y + dy * scale };
+      }
+      const tangentAngle = host.t === 'ellipse' ? null :
+        Math.abs(dx / Math.max(1, host.w)) >= Math.abs(dy / Math.max(1, host.h))
+          ? (dx >= 0 ? Math.PI / 2 : -Math.PI / 2)
+          : (dy >= 0 ? Math.PI : 0);
+      const localTangent = host.t === 'ellipse'
+        ? { x: -host.w * Math.sin(angle), y: host.h * Math.cos(angle) }
+        : { x: Math.cos(tangentAngle), y: Math.sin(tangentAngle) };
+      return {
+        point: FBD.rotate(local, center(host), host.rot || 0),
+        tangent: FBD.rotate(localTangent, { x: 0, y: 0 }, host.rot || 0)
+      };
     }
     const [a, b] = host.t === 'surface' ? [{ x: host.x1, y: host.y1 }, { x: host.x2, y: host.y2 }] : FBD.ends(host);
-    const p = Number(item.u) || .5;
-    return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p };
+    const u = Number(item.u) || 0.5;
+    return {
+      point: { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u },
+      tangent: { x: b.x - a.x, y: b.y - a.y }
+    };
+  };
+  FBD.chevPosition = function (item) {
+    const frame = FBD.chevFrame(item);
+    return frame && frame.point;
   };
   FBD.pointInPolygon = function (point, polygon) {
     let inside = false;

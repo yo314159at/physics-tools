@@ -22,6 +22,11 @@
     items: [],
     selection: [],
     tool: 'select',
+    marquee: null,
+    chevPreview: null,
+    preview: null,
+    editingLabel: null,
+    angleFirst: null,
     view: { x: 0, y: 0, z: 1 },
     grid: 20,
     snap: true,
@@ -77,6 +82,9 @@
     FBD.state.items = value.items;
     FBD.state.scale = value.scale || { px: 10, unit: 'N' };
     FBD.state.selection = [];
+    FBD.state.marquee = null;
+    FBD.state.preview = null;
+    FBD.state.chevPreview = null;
     FBD.state.nextId = Math.max(1, ...FBD.state.items.map((item) => Number(item.id) + 1));
     FBD.notify();
   };
@@ -137,6 +145,9 @@
       : { px: 10, unit: 'N' };
     FBD.state.nextId = Math.max(1, ...FBD.state.items.map((item) => item.id + 1));
     FBD.state.selection = [];
+    FBD.state.marquee = null;
+    FBD.state.preview = null;
+    FBD.state.chevPreview = null;
     FBD.state.undo = [];
     FBD.state.redo = [];
     FBD.notify();

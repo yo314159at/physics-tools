@@ -2,6 +2,9 @@
   'use strict';
 
   const NS = 'http://www.w3.org/2000/svg';
+  const XHTML = 'http://www.w3.org/1999/xhtml';
+  const labelCache = new Map();
+  let katexRequested = false;
   const svg = (name, attrs) => {
     const node = document.createElementNS(NS, name);
     Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, String(value)));
@@ -10,13 +13,116 @@
   const colorOf = (item) => FBD.cssColor(item.c || '--sim-ink');
   const strokeWidth = (item) => Number(item.sw) || (item.t === 'surface' ? 2 : 2.5);
   const labelPoint = (item) => {
-    if (item.t === 'rect' || item.t === 'ellipse' || item.t === 'point' || item.t === 'text') return { x: item.x, y: item.y - 12 };
+    if (item.t === 'text') return { x: item.x, y: item.y };
+    if (item.t === 'angle') {
+      const a = FBD.byId(item.ra), b = FBD.byId(item.rb), data = a && b && FBD.angleBetween(a, b, item.rev);
+      if (data) {
+        const r = Number(item.r) || 34, mid = data.start + (data.end - data.start) / 2;
+        return { x: data.at.x + Math.cos(mid) * (r + 15), y: data.at.y + Math.sin(mid) * (r + 15) };
+      }
+    }
+    if (item.t === 'rect' || item.t === 'ellipse' || item.t === 'point') return { x: item.x, y: item.y - 12 };
     if (item.t === 'surface') return { x: (item.x1 + item.x2) / 2, y: (item.y1 + item.y2) / 2 - 12 };
     if (item.a && item.b) {
       const [a, b] = FBD.ends(item), len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       return { x: (a.x + b.x) / 2 + (b.y - a.y) / len * 14, y: (a.y + b.y) / 2 - (b.x - a.x) / len * 14 };
     }
     return { x: item.x || 0, y: item.y || 0 };
+  };
+  const mathMarkup = (text) => {
+    if (!window.katex) {
+      if (!katexRequested && window.Site && window.Site.math) {
+        katexRequested = true;
+        const probe = document.createElement('span');
+        probe.textContent = '\\(x\\)';
+        window.Site.math(probe).then(() => {
+          if (window.katex) {
+            labelCache.clear();
+            FBD.render();
+          }
+        });
+      }
+      return null;
+    }
+    if (labelCache.has(text)) return labelCache.get(text);
+    try {
+      const markup = window.katex.renderToString(text, { throwOnError: true, output: 'html' });
+      const measure = document.createElement('span');
+      measure.className = 'fbd-label-math';
+      measure.style.cssText = 'position:fixed;left:-10000px;top:0;font-size:16px;visibility:hidden';
+      measure.innerHTML = markup;
+      document.body.append(measure);
+      const rect = measure.getBoundingClientRect();
+      measure.remove();
+      const result = { markup, width: Math.max(12, rect.width), height: Math.max(12, rect.height) };
+      labelCache.set(text, result);
+      return result;
+    } catch (error) {
+      const result = { error: true, width: Math.max(20, text.length * 9), height: 22 };
+      labelCache.set(text, result);
+      return result;
+    }
+  };
+  const labelText = (item) => {
+    let value = item.label || '';
+    if (item.t === 'angle') {
+      const a = FBD.byId(item.ra), b = FBD.byId(item.rb), data = a && b && FBD.angleBetween(a, b, item.rev);
+      const measure = item.val && data
+        ? (item.du === 'deg' ? data.degrees.toFixed(1) + '^\\circ' : (data.degrees * Math.PI / 180).toFixed(2) + '\\,\\mathrm{rad}')
+        : '';
+      value = item.label && measure ? item.label + '=' + measure : item.label || measure || '\\theta';
+    }
+    if (item.t === 'arrow' && item.mag) {
+      const [a, b] = FBD.ends(item), magnitude = (Math.hypot(b.x - a.x, b.y - a.y) / FBD.state.scale.px).toFixed(1);
+      value += ' = ' + magnitude + '\\,\\mathrm{' + FBD.state.scale.unit + '}';
+    }
+    return value;
+  };
+  const labelSize = (item, value) => {
+    const markup = value ? mathMarkup(value) : null, size = Number(item.ls) || (item.t === 'text' ? 16 : 14);
+    const scale = size / 16;
+    return {
+      markup,
+      width: (markup ? markup.width : Math.max(20, value.length * 9.3)) * scale,
+      height: (markup ? markup.height : 24) * scale,
+      size
+    };
+  };
+  const renderMathLabel = (group, item, value, point, exportMode) => {
+    if (!value) return;
+    const metrics = labelSize(item, value), color = item.c || '--sim-ink';
+    const node = svg('foreignObject', {
+      x: point.x - metrics.width / 2, y: point.y - metrics.height / 2,
+      width: metrics.width, height: metrics.height,
+      'data-id': item.id, 'data-label-for': item.id, 'pointer-events': 'all', cursor: 'move'
+    });
+    const content = document.createElementNS(XHTML, 'div');
+    content.setAttribute('class', 'fbd-label-math');
+    content.setAttribute('xmlns', XHTML);
+    content.setAttribute('style', `width:100%;height:100%;font-size:${metrics.size}px;color:${FBD.cssColor(color)};pointer-events:all`);
+    content.style.cursor = 'move';
+    if (metrics.markup && !metrics.markup.error) content.innerHTML = metrics.markup;
+    else {
+      const text = document.createElementNS(XHTML, 'span');
+      text.className = metrics.markup ? 'fbd-label-error' : '';
+      text.textContent = value;
+      content.append(text);
+    }
+    if (exportMode && window.Site && window.Site.config) {
+      const css = document.createElementNS(XHTML, 'style');
+      css.textContent = `@import url("https://cdn.jsdelivr.net/npm/katex@${window.Site.config.katexVersion}/dist/katex.min.css");`;
+      content.prepend(css);
+    }
+    node.append(content);
+    group.append(node);
+  };
+  FBD.labelPoint = labelPoint;
+  FBD.labelBounds = function (item) {
+    const value = labelText(item);
+    if (!value) return [item.x || 0, item.y || 0, item.x || 0, item.y || 0];
+    const metrics = labelSize(item, value), point = labelPoint(item);
+    const x = item.lo ? point.x + item.lo.x : point.x, y = item.lo ? point.y + item.lo.y : point.y;
+    return [x - metrics.width / 2, y - metrics.height / 2, x + metrics.width / 2, y + metrics.height / 2];
   };
   const textNode = (parent, text, x, y, attrs) => {
     if (!text) return;
@@ -26,26 +132,32 @@
     return node;
   };
   const addArrow = (defs, group, item, a, b, attrs) => {
-    const id = 'fbd-arrow-' + item.id;
-    const marker = svg('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' });
-    marker.append(svg('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: colorOf(item) }));
-    defs.append(marker);
+    const head = item.t === 'arrow' ? item.head || 'filled' : 'none';
+    const makeMarker = (style) => {
+      const id = 'fbd-arrow-' + item.id + '-' + style;
+      const marker = svg('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' });
+      marker.append(style === 'open'
+        ? svg('path', { d: 'M 1 1 L 9 5 L 1 9', fill: 'none', stroke: colorOf(item), 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+        : svg('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: colorOf(item) }));
+      defs.append(marker);
+      return id;
+    };
+    if (head === 'filled' || head === 'both') makeMarker('filled');
+    if (head === 'open') makeMarker('open');
     const lineAttrs = Object.assign({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, fill: 'none', stroke: colorOf(item), 'stroke-width': strokeWidth(item), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, attrs || {});
     if (item.dash === 'dashed') lineAttrs['stroke-dasharray'] = '8 5';
     if (item.dash === 'dotted') { lineAttrs['stroke-dasharray'] = '1 6'; lineAttrs['stroke-linecap'] = 'round'; }
-    if (item.t === 'arrow' && item.head !== 'none') lineAttrs['marker-end'] = 'url(#' + id + ')';
+    if (head === 'filled' || head === 'open') lineAttrs['marker-end'] = `url(#fbd-arrow-${item.id}-${head})`;
+    if (head === 'both') {
+      lineAttrs['marker-start'] = `url(#fbd-arrow-${item.id}-filled)`;
+      lineAttrs['marker-end'] = `url(#fbd-arrow-${item.id}-filled)`;
+    }
     group.append(svg('line', lineAttrs));
   };
-  const drawLabel = (group, item) => {
-    if (!item.label || item.t === 'text' || item.t === 'angle') return;
+  const drawLabel = (group, item, exportMode) => {
+    if (!labelText(item) || item.t === 'text' || item.t === 'angle') return;
     const p = item.lo ? { x: labelPoint(item).x + item.lo.x, y: labelPoint(item).y + item.lo.y } : labelPoint(item);
-    let value = item.label;
-    if (item.t === 'arrow' && item.mag) {
-      const [a, b] = FBD.ends(item);
-      value += ' = ' + (Math.hypot(b.x - a.x, b.y - a.y) / FBD.state.scale.px).toFixed(1) + ' ' + FBD.state.scale.unit;
-    }
-    const node = textNode(group, value, p.x, p.y, { 'font-family': 'var(--mono)', 'font-size': Number(item.ls) || 14, 'font-weight': 600, 'data-label-for': item.id, 'pointer-events': 'all', cursor: 'move' });
-    node.style.cursor = 'move';
+    renderMathLabel(group, item, labelText(item), p, exportMode);
   };
   const itemRenderers = {
     point(group, item) {
@@ -59,13 +171,16 @@
     },
     surface(group, item) {
       const dx = item.x2 - item.x1, dy = item.y2 - item.y1, len = Math.hypot(dx, dy) || 1;
-      const nx = dy / len, ny = -dx / len, path = [];
+      const side = item.hf ? -1 : 1, nx = dy / len * side, ny = -dx / len * side, path = [];
       for (let d = 0; d <= len; d += 10) {
         const x = item.x1 + dx * d / len, y = item.y1 + dy * d / len;
         path.push('M', x, y, 'l', nx * 8 - dx / len * 5, ny * 8 - dy / len * 5);
       }
       group.append(svg('path', { d: path.join(' '), fill: 'none', stroke: colorOf(item), 'stroke-width': 1.5 }));
-      group.append(svg('line', { x1: item.x1, y1: item.y1, x2: item.x2, y2: item.y2, stroke: colorOf(item), 'stroke-width': strokeWidth(item) }));
+      const line = svg('line', { x1: item.x1, y1: item.y1, x2: item.x2, y2: item.y2, stroke: colorOf(item), 'stroke-width': strokeWidth(item) });
+      if (item.dash === 'dashed') line.setAttribute('stroke-dasharray', '8 5');
+      if (item.dash === 'dotted') { line.setAttribute('stroke-dasharray', '1 6'); line.setAttribute('stroke-linecap', 'round'); }
+      group.append(line);
     },
     line(group, item, defs) {
       const [a, b] = FBD.ends(item);
@@ -96,20 +211,24 @@
         p.push('L', a.x + ux * d - uy * amp * side, a.y + uy * d + ux * amp * side);
       }
       p.push('L', b.x, b.y);
-      group.append(svg('path', { d: p.join(' '), fill: 'none', stroke: colorOf(item), 'stroke-width': strokeWidth(item), 'stroke-linecap': 'round' }));
+      const path = svg('path', { d: p.join(' '), fill: 'none', stroke: colorOf(item), 'stroke-width': strokeWidth(item), 'stroke-linecap': 'round' });
+      if (item.dash === 'dashed') path.setAttribute('stroke-dasharray', '8 5');
+      if (item.dash === 'dotted') { path.setAttribute('stroke-dasharray', '1 6'); path.setAttribute('stroke-linecap', 'round'); }
+      group.append(path);
     },
-    angle(group, item) {
+    angle(group, item, defs, exportMode) {
       const a = FBD.byId(item.ra), b = FBD.byId(item.rb), data = a && b && FBD.angleBetween(a, b, item.rev);
       if (!data) return;
       const r = Number(item.r) || 34, x1 = data.at.x + Math.cos(data.start) * r, y1 = data.at.y + Math.sin(data.start) * r;
       const x2 = data.at.x + Math.cos(data.end) * r, y2 = data.at.y + Math.sin(data.end) * r;
       const large = Math.abs(data.end - data.start) > Math.PI ? 1 : 0, sweep = data.end >= data.start ? 1 : 0;
       group.append(svg('path', { d: 'M ' + x1 + ' ' + y1 + ' A ' + r + ' ' + r + ' 0 ' + large + ' ' + sweep + ' ' + x2 + ' ' + y2, fill: 'none', stroke: colorOf(item), 'stroke-width': 2 }));
-      const measure = item.val ? (item.du === 'deg' ? ' ' + data.degrees.toFixed(1) + '°' : ' ' + (data.degrees * Math.PI / 180).toFixed(2) + ' rad') : '';
-      textNode(group, (item.label || 'θ') + measure, data.at.x + Math.cos(data.start + (data.end - data.start) / 2) * (r + 15), data.at.y + Math.sin(data.start + (data.end - data.start) / 2) * (r + 15));
+      const point = labelPoint(item);
+      if (item.lo) { point.x += item.lo.x; point.y += item.lo.y; }
+      renderMathLabel(group, item, labelText(item), point, exportMode);
     },
-    text(group, item) {
-      textNode(group, item.label, item.x, item.y, { 'font-size': Number(item.ls) || 16, fill: colorOf(item), stroke: 'var(--sim-bg)', 'stroke-width': 5, 'data-label-for': item.id, 'pointer-events': 'all', cursor: 'move' });
+    text(group, item, defs, exportMode) {
+      renderMathLabel(group, item, item.label, { x: item.x, y: item.y }, exportMode);
     },
     fill(group, item) {
       const points = FBD.fillPoints(item);
@@ -126,18 +245,9 @@
     chev(group, item) {
       const host = FBD.byId(item.host);
       if (!host) return;
-      let a, b;
-      if (host.t === 'rect' || host.t === 'ellipse') {
-        const angle = Number(item.u) || 0;
-        a = FBD.chevPosition(item);
-        const tangent = angle + Math.PI / 2 + (host.rot || 0) * Math.PI / 180;
-        b = { x: a.x + Math.cos(tangent), y: a.y + Math.sin(tangent) };
-      } else {
-        [a, b] = FBD.ends(host);
-        const p = Number(item.u) || .5;
-        a = { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p };
-      }
-      const angle = Math.atan2(b.y - a.y, b.x - a.x) + (item.flip ? Math.PI : 0), size = Number(item.sz) || 12;
+      const frame = FBD.chevFrame(item);
+      if (!frame) return;
+      const a = frame.point, angle = Math.atan2(frame.tangent.y, frame.tangent.x) + (item.flip ? Math.PI : 0), size = Number(item.sz) || 12;
       const left = angle + 2.45, right = angle - 2.45;
       group.append(svg('path', { d: 'M ' + (a.x + Math.cos(left) * size) + ' ' + (a.y + Math.sin(left) * size) + ' L ' + a.x + ' ' + a.y + ' L ' + (a.x + Math.cos(right) * size) + ' ' + (a.y + Math.sin(right) * size), fill: 'none', stroke: colorOf(host), 'stroke-width': Number(item.sw) || 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
     }
@@ -183,9 +293,23 @@
         points.forEach((point, index) => scene.append(svg('circle', { cx: point.x, cy: point.y, r: 5 / sx, fill: 'var(--surface)', stroke: 'var(--accent)', 'stroke-width': 1.5 / sx, 'data-handle': 'endpoint', 'data-id': item.id, 'data-end': index ? 'b' : 'a', cursor: 'crosshair' })));
       }
     });
+    const marquee = FBD.state.marquee;
+    if (marquee) {
+      const x = Math.min(marquee.x1, marquee.x2), y = Math.min(marquee.y1, marquee.y2);
+      scene.append(svg('rect', {
+        x, y, width: Math.abs(marquee.x2 - marquee.x1), height: Math.abs(marquee.y2 - marquee.y1),
+        fill: 'var(--accent-soft)', 'fill-opacity': .45, stroke: 'var(--accent)',
+        'stroke-width': 1.25 / sx, 'stroke-dasharray': 5 / sx + ' ' + 3 / sx, 'pointer-events': 'none'
+      }));
+    }
+    const preview = FBD.state.chevPreview;
+    if (preview && FBD.state.tool === 'chev') {
+      const item = { id: 'preview', t: 'chev', host: preview.host.id, u: preview.u, sz: 12, c: '--accent' };
+      const previewGroup = svg('g', { opacity: .7, 'pointer-events': 'none' });
+      itemRenderers.chev(previewGroup, item);
+      scene.append(previewGroup);
+    }
     world.append(grid, defs, scene);
-    const hint = document.getElementById('fbd-hint');
-    if (hint) hint.hidden = FBD.state.items.length > 0;
     if (FBD.renderPanels) FBD.renderPanels();
   };
   FBD.exportSvg = function () {
@@ -197,8 +321,8 @@
     [...visible.filter((item) => item.t === 'fill'), ...visible.filter((item) => item.t !== 'fill')].forEach((item) => {
       const group = document.createElementNS(NS, 'g'), draw = FBD.itemTypes[item.t];
       if (!draw || !draw.render) return;
-      draw.render(group, item, defs);
-      if (item.t !== 'fill') drawLabel(group, item);
+      draw.render(group, item, defs, true);
+      if (item.t !== 'fill') drawLabel(group, item, true);
       content.append(group);
     });
     const bounds = FBD.state.items.filter((item) => !FBD.isHidden(item)).map(FBD.bounds);
@@ -209,7 +333,9 @@
     doc.setAttribute('height', String(Math.ceil(height)));
     const style = document.createElementNS(NS, 'style');
     const tokens = ['c1', 'c2', 'c3', 'c4', 'c5', 'sim-ink', 'sim-bg', 'surface-2', 'muted', 'text', 'accent'];
-    style.textContent = ':root{' + tokens.map((token) => '--' + token + ':' + getComputedStyle(document.documentElement).getPropertyValue('--' + token)).join(';') + '}';
+    const katexVersion = window.Site && window.Site.config && window.Site.config.katexVersion;
+    style.textContent = (katexVersion ? `@import url("https://cdn.jsdelivr.net/npm/katex@${katexVersion}/dist/katex.min.css");` : '') +
+      ':root{' + tokens.map((token) => '--' + token + ':' + getComputedStyle(document.documentElement).getPropertyValue('--' + token)).join(';') + '}';
     const bg = document.createElementNS(NS, 'rect');
     bg.setAttribute('x', String(x)); bg.setAttribute('y', String(y)); bg.setAttribute('width', String(width)); bg.setAttribute('height', String(height)); bg.setAttribute('fill', 'var(--sim-bg)');
     doc.append(style, defs, bg, content);

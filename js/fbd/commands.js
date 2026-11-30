@@ -34,36 +34,71 @@
       changed = false;
       FBD.state.items.forEach((item) => {
         if (!ids.has(item.id) && ((item.par && ids.has(item.par)) || (item.host && ids.has(item.host)) || (item.nrm && ids.has(item.nrm)) ||
-          (item.sum && item.sum.some((id) => ids.has(id))))) {
+          (item.sum && item.sum.some((id) => ids.has(id))) ||
+          (item.a && ids.has(item.a.s)) || (item.b && ids.has(item.b.s)) ||
+          (item.t === 'fill' && (Array.isArray(item.src) ? item.src : [item.src]).some((id) => ids.has(id))))) {
           result.push(item); ids.add(item.id); changed = true;
         }
       });
     }
     return result;
   };
+  const cloneItems = (source, dx, dy) => {
+    const map = new Map(), groups = new Map();
+    source.forEach((item) => map.set(item.id, FBD.state.nextId++));
+    const nextGroup = Math.max(0, ...FBD.state.items.map((item) => item.g || 0)) + 1;
+    return source.map((item) => {
+      const copy = FBD.clone(item);
+      copy.id = map.get(item.id);
+      if (copy.g) {
+        if (!groups.has(copy.g)) groups.set(copy.g, nextGroup + groups.size);
+        copy.g = groups.get(copy.g);
+      }
+      ['par', 'host', 'nrm', 'ra', 'rb'].forEach((key) => {
+        if (typeof copy[key] === 'number' && map.has(copy[key])) copy[key] = map.get(copy[key]);
+      });
+      ['src', 'sum'].forEach((key) => {
+        if (Array.isArray(copy[key])) copy[key] = copy[key].map((id) => map.get(id) || id);
+        else if (typeof copy[key] === 'number') copy[key] = map.get(copy[key]) || copy[key];
+      });
+      ['a', 'b'].forEach((key) => {
+        if (!copy[key]) return;
+        if (map.has(copy[key].s)) copy[key].s = map.get(copy[key].s);
+        if (Number.isFinite(copy[key].x)) copy[key].x += dx;
+        if (Number.isFinite(copy[key].y)) copy[key].y += dy;
+      });
+      ['x', 'x1', 'x2'].forEach((key) => { if (Number.isFinite(copy[key])) copy[key] += dx; });
+      ['y', 'y1', 'y2'].forEach((key) => { if (Number.isFinite(copy[key])) copy[key] += dy; });
+      if (copy.p) { copy.p.x += dx; copy.p.y += dy; }
+      return copy;
+    });
+  };
   const duplicate = () => {
     const source = descendants(selected());
     if (!source.length) return;
     FBD.transact('Duplicate', () => {
-      const map = new Map();
-      source.forEach((item) => map.set(item.id, FBD.state.nextId++));
-      const clones = source.map((item) => {
-        const copy = FBD.clone(item);
-        copy.id = map.get(item.id);
-        if (copy.g) copy.g = Math.max(0, ...FBD.state.items.map((row) => row.g || 0)) + 1;
-        ['par', 'host', 'nrm', 'src', 'ra', 'rb'].forEach((key) => {
-          if (typeof copy[key] === 'number' && map.has(copy[key])) copy[key] = map.get(copy[key]);
-        });
-        if (Array.isArray(copy.src)) copy.src = copy.src.map((id) => map.get(id) || id);
-        if (Array.isArray(copy.sum)) copy.sum = copy.sum.map((id) => map.get(id) || id);
-        ['a', 'b'].forEach((key) => { if (copy[key] && map.has(copy[key].s)) copy[key].s = map.get(copy[key].s); });
-        ['x', 'x1', 'x2'].forEach((key) => { if (Number.isFinite(copy[key])) copy[key] += 24; });
-        ['y', 'y1', 'y2'].forEach((key) => { if (Number.isFinite(copy[key])) copy[key] += 24; });
-        return copy;
-      });
+      const clones = cloneItems(source, 24, 24);
       FBD.state.items.push(...clones);
       FBD.state.selection = clones;
     });
+  };
+  FBD.copySelection = () => JSON.stringify(descendants(selected()));
+  FBD.pasteItems = function (data, point) {
+    const source = typeof data === 'string' ? JSON.parse(data) : FBD.clone(data);
+    if (!Array.isArray(source) || !source.length) return false;
+    let dx = 24, dy = 24;
+    if (point) {
+      const bounds = source.map(FBD.bounds);
+      const centerX = (Math.min(...bounds.map((box) => box[0])) + Math.max(...bounds.map((box) => box[2]))) / 2;
+      const centerY = (Math.min(...bounds.map((box) => box[1])) + Math.max(...bounds.map((box) => box[3]))) / 2;
+      dx = point.x - centerX; dy = point.y - centerY;
+    }
+    FBD.transact('Paste objects', () => {
+      const clones = cloneItems(source, dx, dy);
+      FBD.state.items.push(...clones);
+      FBD.state.selection = clones.filter((item) => item.t !== 'comp');
+    });
+    return true;
   };
 
   FBD.registerCommand('delete', { enabled: () => selected().length > 0, run: () => FBD.transact('Delete', () => dropItems(selected())) });
@@ -121,6 +156,16 @@
       if (item.t === 'surface') { [item.x1, item.x2] = [2 * cx - item.x2, 2 * cx - item.x1]; }
       else if (item.a && item.b) [item.a.x, item.b.x] = [2 * cx - item.b.x, 2 * cx - item.a.x];
       else if (Number.isFinite(item.x)) item.x = 2 * cx - item.x;
+      if (Number.isFinite(item.rot)) item.rot = -item.rot;
+    }))
+  });
+  FBD.registerCommand('flip-vertical', {
+    enabled: () => selected().length > 0,
+    run: () => FBD.transact('Flip vertical', () => selected().forEach((item) => {
+      const box = FBD.bounds(item), cy = (box[1] + box[3]) / 2;
+      if (item.t === 'surface') { [item.y1, item.y2] = [2 * cy - item.y2, 2 * cy - item.y1]; }
+      else if (item.a && item.b) [item.a.y, item.b.y] = [2 * cy - item.b.y, 2 * cy - item.a.y];
+      else if (Number.isFinite(item.y)) item.y = 2 * cy - item.y;
       if (Number.isFinite(item.rot)) item.rot = -item.rot;
     }))
   });

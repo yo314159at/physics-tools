@@ -43,7 +43,13 @@
     const box = document.createElement('div');
     box.className = 'fbd-property-group';
     field(box, 'Layer name', 'text', itemName(item), (value) => setField(item, 'name', value, 'Rename layer'));
-    if (item.t !== 'text') field(box, 'Label', 'text', item.label || '', (value) => setField(item, 'label', value, 'Edit label'));
+    if (item.t !== 'text') {
+      field(box, 'Label · LaTeX', 'text', item.label || '', (value) => setField(item, 'label', value, 'Edit label'));
+      const hint = document.createElement('small');
+      hint.className = 'fbd-muted';
+      hint.textContent = 'Examples: m_1, \\vec{F}_N';
+      box.append(hint);
+    }
     selectField(box, 'Color', item.c || '--c1', [
       ['--c1', 'Violet'], ['--c2', 'Cyan'], ['--c3', 'Amber'], ['--c4', 'Pink'], ['--c5', 'Green'], ['--sim-ink', 'Ink'], ['--text', 'Text']
     ], (value) => setField(item, 'c', value, 'Change color'));
@@ -62,6 +68,9 @@
     }
     if (item.t === 'arrow') {
       section(box, 'Vector');
+      selectField(box, 'Arrowhead', item.head || 'filled', [
+        ['filled', 'Filled'], ['open', 'Open'], ['none', 'None'], ['both', 'Both ends']
+      ], (value) => setField(item, 'head', value === 'filled' ? undefined : value, 'Change arrowhead'));
       const [a, b] = FBD.ends(item), dx = b.x - a.x, dy = b.y - a.y;
       field(box, 'Magnitude', 'number', (Math.hypot(dx, dy) / FBD.state.scale.px).toFixed(1), (value) => {
         const angle = Math.atan2(dy, dx), magnitude = Math.max(0, value) * FBD.state.scale.px;
@@ -135,6 +144,66 @@
       const empty = document.createElement('li'); empty.className = 'fbd-empty'; empty.textContent = 'No layers yet'; layers.append(empty);
     }
   };
+  const resizePanels = () => {
+    const side = document.querySelector('.fbd-inspector');
+    const sideGrip = document.getElementById('fbd-side-resize');
+    const layerPanel = document.querySelector('.fbd-layer-panel');
+    const layerGrip = document.getElementById('fbd-layer-resize');
+    const size = (element, property, axis, min, max, initial) => {
+      const read = () => (axis === 'x' ? element.getBoundingClientRect().width : element.getBoundingClientRect().height) || initial;
+      const write = (value) => {
+        const next = FBD.clamp(value, min, Math.min(max, axis === 'x' ? window.innerWidth * .42 : side.clientHeight * .72));
+        element.style.setProperty(property, next + 'px');
+        return next;
+      };
+      return { read, write };
+    };
+    const sideSize = size(side, '--fbd-panel-size', 'x', 220, 480, 320);
+    const layerSize = size(layerPanel, '--fbd-layers-size', 'y', 112, 420, 240);
+    const install = (grip, axis, sizes, initial) => {
+      let pointer = null;
+      const coordinate = (event) => axis === 'x' ? event.clientX : event.clientY;
+      grip.addEventListener('pointerdown', (event) => {
+        if (window.matchMedia('(max-width: 760px)').matches && axis === 'x') return;
+        pointer = { id: event.pointerId, origin: coordinate(event), size: sizes.read() };
+        grip.setPointerCapture(event.pointerId);
+        grip.classList.add('active');
+        grip.setAttribute('aria-valuenow', String(Math.round(pointer.size)));
+        event.preventDefault();
+      });
+      grip.addEventListener('pointermove', (event) => {
+        if (!pointer || pointer.id !== event.pointerId) return;
+        const delta = coordinate(event) - pointer.origin;
+        sizes.write(pointer.size - delta);
+        grip.setAttribute('aria-valuenow', String(Math.round(sizes.read())));
+        FBD.render();
+      });
+      const stop = (event) => {
+        if (!pointer || pointer.id !== event.pointerId) return;
+        pointer = null;
+        grip.classList.remove('active');
+      };
+      grip.addEventListener('pointerup', stop);
+      grip.addEventListener('pointercancel', stop);
+      grip.addEventListener('dblclick', () => { sizes.write(initial); FBD.render(); });
+      grip.addEventListener('keydown', (event) => {
+        const decrease = axis === 'x' ? event.key === 'ArrowRight' : event.key === 'ArrowDown';
+        const increase = axis === 'x' ? event.key === 'ArrowLeft' : event.key === 'ArrowUp';
+        const direction = increase ? 1 : decrease ? -1 : 0;
+        if (event.key === 'Home') { sizes.write(initial); FBD.render(); event.preventDefault(); return; }
+        if (!direction) return;
+        sizes.write(sizes.read() + direction * (event.shiftKey ? 48 : 16));
+        FBD.render();
+        event.preventDefault();
+      });
+    };
+    install(sideGrip, 'x', sideSize, 320);
+    install(layerGrip, 'y', layerSize, 240);
+    sideGrip.setAttribute('aria-valuemin', '220'); sideGrip.setAttribute('aria-valuemax', '480');
+    sideGrip.setAttribute('aria-valuenow', String(Math.round(sideSize.read())));
+    layerGrip.setAttribute('aria-valuemin', '112'); layerGrip.setAttribute('aria-valuemax', '420');
+    layerGrip.setAttribute('aria-valuenow', String(Math.round(layerSize.read())));
+  };
   FBD.renderPanels = function () {
     renderInspector();
     renderLayers();
@@ -147,9 +216,17 @@
     });
     document.getElementById('fbd-snap').setAttribute('aria-pressed', String(FBD.state.snap));
     document.getElementById('fbd-components').disabled = !(FBD.state.selection.length === 1 && FBD.state.selection[0].t === 'arrow');
+    document.getElementById('fbd-group').disabled = FBD.state.selection.filter((item) => item.t !== 'comp').length < 2;
+    document.getElementById('fbd-ungroup').disabled = !FBD.state.selection.some((item) => item.g);
+    document.getElementById('fbd-flip-horizontal').disabled = !FBD.state.selection.length;
+    document.getElementById('fbd-flip-vertical').disabled = !FBD.state.selection.length;
+    const tool = FBD.tools[FBD.state.tool];
+    const hint = document.getElementById('fbd-hint');
+    if (tool && hint) hint.textContent = tool.hint;
   };
   FBD.mountPanels = function () {
     FBD.subscribe(() => FBD.render());
+    resizePanels();
     document.querySelectorAll('[data-tool]').forEach((button) => button.addEventListener('click', () => {
       FBD.state.tool = button.dataset.tool; FBD.notify();
     }));
@@ -177,6 +254,8 @@
     document.getElementById('fbd-group').addEventListener('click', () => FBD.runCommand('group'));
     document.getElementById('fbd-ungroup').addEventListener('click', () => FBD.runCommand('ungroup'));
     document.getElementById('fbd-components').addEventListener('click', () => FBD.runCommand('components'));
+    document.getElementById('fbd-flip-horizontal').addEventListener('click', () => FBD.runCommand('flip-horizontal'));
+    document.getElementById('fbd-flip-vertical').addEventListener('click', () => FBD.runCommand('flip-vertical'));
     document.getElementById('fbd-preset-menu').addEventListener('click', () => {
       const previous = document.querySelector('.fbd-preset-menu');
       if (previous) { previous.remove(); return; }

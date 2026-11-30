@@ -11,6 +11,14 @@ Vector and line endpoints attach to nearby rectangles, ellipses, and points.
 Attachments track the target object, so moving or resizing the shape keeps the
 endpoint connected; this snapping is independent of the grid-snap toggle.
 
+The page keeps the reference editor's tool rail, action bar, canvas/status strip,
+and resizable properties/layers panels, styled with the shared site tokens and
+buttons. Drag on empty canvas to show a marquee selection; right-click (or
+long-press on touch) for object actions. Inspector controls apply to the
+diagram: arrowhead styles, line dashes, and surface hatching direction are all
+editable. Labels accept KaTeX input; if its CDN is unavailable, the source text
+remains visible and editable.
+
 ## Modules
 
 1. `types.js` — shared JSDoc data shapes.

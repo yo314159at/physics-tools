@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 global.window = { FBD: {} };
 require('../js/fbd/model.js');
 require('../js/fbd/geometry.js');
+require('../js/fbd/commands.js');
 
 const FBD = window.FBD;
 ['point', 'rect', 'ellipse', 'surface', 'line', 'arrow', 'spring', 'angle', 'text', 'fill', 'comp', 'chev'].forEach((type) => FBD.registerItem(type, {}));
@@ -33,6 +34,27 @@ test('object attachment snapping finds shape interiors and nearby rotated edges'
   const vector = { id: 3, t: 'arrow', a: { s: 1, x: 0, y: 0 }, b: { x: 50, y: 0 } };
   const attachedEnd = FBD.ends(vector)[0], expected = FBD.rotate({ x: 10, y: -10 }, { x: 0, y: 0 }, 45);
   assert.ok(Math.abs(attachedEnd.x - expected.x) < 1e-8 && Math.abs(attachedEnd.y - expected.y) < 1e-8);
+});
+
+test('arrowhead placement snaps to the nearest point on a host outline', () => {
+  const rectangle = { id: 1, t: 'rect', x: 0, y: 0, w: 20, h: 10, rot: 0 };
+  const ellipse = { id: 2, t: 'ellipse', x: 60, y: 0, w: 20, h: 10, rot: 0 };
+  const line = { id: 3, t: 'line', a: { x: 0, y: 40 }, b: { x: 100, y: 40 } };
+  FBD.state.items = [rectangle, ellipse, line];
+
+  const onRect = FBD.chevParameter(rectangle, { x: 4, y: -15 });
+  assert.ok(Math.abs(onRect.point.x - 4) < 1e-8);
+  assert.ok(Math.abs(onRect.point.y + 10) < 1e-8);
+  assert.ok(Math.abs(onRect.distance - 5) < 1e-8);
+  const rectHead = { host: rectangle.id, u: onRect.u };
+  assert.deepEqual(FBD.chevPosition(rectHead), onRect.point);
+
+  const onEllipse = FBD.chevParameter(ellipse, { x: 84, y: 2 });
+  assert.ok(onEllipse.distance < 5);
+  assert.ok(Math.abs(((onEllipse.point.x - 60) / 20) ** 2 + ((onEllipse.point.y) / 10) ** 2 - 1) < 1e-6);
+  const onLine = FBD.chevParameter(line, { x: 32, y: 46 });
+  assert.equal(onLine.u, .32);
+  assert.deepEqual(onLine.point, { x: 32, y: 40 });
 });
 
 test('line intersection and angle measurement use the smaller angle', () => {
@@ -77,6 +99,28 @@ test('version 1 documents round-trip with the original SC shape', () => {
   FBD.replaceData(document);
   assert.equal(FBD.state.items[0].t, 'arrow');
   assert.deepEqual(FBD.state.scale, { px: 10, unit: 'N' });
+});
+
+test('copy and paste duplicate attached vectors and their hosted arrowheads together', () => {
+  FBD.state.items = [];
+  FBD.state.nextId = 1;
+  const block = FBD.createItem('rect', 0, 0, { w: 20, h: 10 });
+  const force = FBD.createItem('arrow', 0, 0, { a: { s: block.id, x: 0, y: 0 }, b: { x: 50, y: 0 } });
+  const head = FBD.createItem('chev', 0, 0, { host: force.id, u: .5 });
+  FBD.state.items = [block, force, head];
+  FBD.state.selection = [block];
+
+  const copied = JSON.parse(FBD.copySelection());
+  assert.deepEqual(copied.map((item) => item.t), ['rect', 'arrow', 'chev']);
+  assert.equal(FBD.pasteItems(copied), true);
+
+  const clones = FBD.state.selection;
+  const clonedBlock = clones.find((item) => item.t === 'rect');
+  const clonedForce = clones.find((item) => item.t === 'arrow');
+  const clonedHead = clones.find((item) => item.t === 'chev');
+  assert.equal(clonedForce.a.s, clonedBlock.id);
+  assert.equal(clonedHead.host, clonedForce.id);
+  assert.deepEqual(clonedForce.b, { x: 74, y: 24 });
 });
 
 test('invalid document versions and item types fail explicitly', () => {
