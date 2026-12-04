@@ -245,9 +245,26 @@
         font-size: 15px;
       }
       .tg {
-        min-width: 34px;
-        min-height: 28px;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        min-width: 0;
+        min-height: 32px;
+        padding: 0.28rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--muted);
+        background: var(--btn-bg);
+        box-shadow:
+          var(--btn-lift),
+          inset 0 0 0 1px var(--btn-ring),
+          var(--btn-inner);
         position: relative;
+        transition:
+          background-color 0.12s,
+          border-color 0.12s,
+          color 0.12s,
+          box-shadow 0.12s;
       }
       .tg::before {
         content: "";
@@ -255,7 +272,7 @@
         width: 0.55rem;
         height: 0.55rem;
         border-radius: 50%;
-        background: var(--border-strong);
+        background: var(--muted);
         transition:
           background 0.12s,
           box-shadow 0.12s;
@@ -266,20 +283,27 @@
         font-weight: 500;
         line-height: 1.25;
         text-align: left;
+        white-space: nowrap;
+      }
+      .tg.on {
+        color: var(--text);
+        background: var(--btn-bg);
+        border-color: var(--border-strong);
       }
       .tg.on::before {
         background: var(--accent);
-        box-shadow: 0 0 0 2px var(--accent-soft);
+        box-shadow: none;
       }
       .tg[aria-pressed="false"] {
-        opacity: 0.72;
+        color: var(--muted);
+        opacity: 0.66;
       }
       .tg[aria-pressed="false"]::before {
-        background: var(--border-strong);
+        background: var(--muted);
         box-shadow: none;
       }
       .tg[aria-pressed="false"]::after {
-        color: var(--mut);
+        text-decoration: none;
       }
       .num {
         display: flex;
@@ -928,26 +952,34 @@
         height: auto;
         min-height: 32px;
         justify-content: flex-start;
-        gap: 0.55rem;
-        padding: 0.28rem 0.7rem;
         border-radius: 999px;
+        color: var(--muted);
+        background: var(--btn-bg);
+        border-color: var(--border);
+        box-shadow:
+          var(--btn-lift),
+          inset 0 0 0 1px var(--btn-ring),
+          var(--btn-inner);
       }
       body.fbd-tool #app button.tg.on {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--accent-ink);
-        box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.2);
+        background: var(--btn-bg);
+        border-color: var(--border-strong);
+        color: var(--text);
+        box-shadow:
+          var(--btn-lift),
+          inset 0 0 0 1px var(--btn-ring),
+          var(--btn-inner);
       }
       body.fbd-tool #app button.tg.on::before {
-        background: var(--accent-ink);
+        background: var(--accent);
         box-shadow: none;
       }
       body.fbd-tool #app button.tg:not(:disabled):hover {
         background: var(--btn-bg-hover);
       }
       body.fbd-tool #app button.tg.on:not(:disabled):hover {
-        background: var(--accent-hover);
-        color: var(--accent-ink);
+        background: var(--btn-bg-hover);
+        color: var(--text);
       }
       body.fbd-tool #app button.tg:not(:disabled):active {
         transform: translateY(1px);
@@ -955,8 +987,8 @@
         box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.2);
       }
       body.fbd-tool #app button.tg.on:not(:disabled):active {
-        background: var(--accent);
-        color: var(--accent-ink);
+        background: var(--btn-bg);
+        color: var(--text);
       }
       body.fbd-tool #app .num button:not(.sw):not(.sq),
       body.fbd-tool #app .seg button:not(.sw):not(.sq) {
@@ -1000,7 +1032,7 @@
       }
       body.fbd-tool .pr.toggle-row .tg,
       body.fbd-tool .prow.toggle-row .tg {
-        flex: 1;
+        flex: 0 1 auto;
         min-width: 0;
       }
       body.fbd-tool .pr.toggle-row .rs.ph {
@@ -1013,15 +1045,22 @@
         display: inline-flex;
         align-items: center;
         justify-content: flex-start;
-        gap: 0.55rem;
         width: auto;
         height: auto;
         min-height: 32px;
         min-width: 0;
-        flex: 1;
-        padding: 0.28rem 0.7rem;
+        flex: 0 1 auto;
         border: 1px solid var(--border);
         border-radius: 999px;
+        background: var(--btn-bg);
+        color: var(--muted);
+        box-shadow:
+          var(--btn-lift),
+          inset 0 0 0 1px var(--btn-ring),
+          var(--btn-inner);
+      }
+      body.fbd-tool #pop button.tg.on {
+        border-color: var(--border-strong);
         background: var(--btn-bg);
         color: var(--text);
         box-shadow:
@@ -1029,14 +1068,8 @@
           inset 0 0 0 1px var(--btn-ring),
           var(--btn-inner);
       }
-      body.fbd-tool #pop button.tg.on {
-        border-color: var(--accent);
-        background: var(--accent);
-        color: var(--accent-ink);
-        box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.2);
-      }
       body.fbd-tool #pop button.tg.on::before {
-        background: var(--accent-ink);
+        background: var(--accent);
         box-shadow: none;
       }
       body.fbd-tool #pop button.tg[aria-pressed="false"] {
@@ -1046,8 +1079,8 @@
         background: var(--btn-bg-hover);
       }
       body.fbd-tool #pop button.tg.on:not(:disabled):hover {
-        background: var(--accent-hover);
-        color: var(--accent-ink);
+        background: var(--btn-bg-hover);
+        color: var(--text);
       }
       body.fbd-tool #app button:disabled {
         opacity: 0.5;
@@ -2846,17 +2879,32 @@
         d += `L${a.x + ux * (l - lead)} ${a.y + uy * (l - lead)}L${b.x} ${b.y}`;
         return `<path d="${d}" fill="none" stroke="${c}" ${SD(it, 2.5)} stroke-linejoin="round"/>`;
       }
-      function ring(s, o) {
-        const t = 6 / V.z,
-          [w, h] = sz(s),
+      function ring(s, o, selected = false) {
+        const [w, h] = sz(s),
           rt = s.rot ? ` transform="rotate(${s.rot} ${s.x} ${s.y})"` : "",
-          a = `fill="none" stroke="${AC}" stroke-width="${2 / V.z}" stroke-dasharray="5 3" opacity="${o}"${rt}`;
-        return s.t === "rect"
-          ? `<rect x="${s.x - w - t}" y="${s.y - h - t}" width="${2 * (w + t)}" height="${2 * (h + t)}" ${a}/>`
-          : `<ellipse cx="${s.x}" cy="${s.y}" rx="${w + t}" ry="${h + t}" ${a}/>`;
+          shape = (a) =>
+            s.t === "rect"
+              ? `<rect x="${s.x - w}" y="${s.y - h}" width="${2 * w}" height="${2 * h}" ${a}/>`
+              : `<ellipse cx="${s.x}" cy="${s.y}" rx="${w}" ry="${h}" ${a}/>`;
+        if (selected)
+          return (
+            shape(
+              `fill="none" stroke="var(--surface)" stroke-width="${3 / V.z}" opacity="${o}"${rt}`,
+            ) +
+            shape(
+              `fill="none" stroke="var(--accent)" stroke-width="${1.25 / V.z}" opacity="${o}"${rt}`,
+            )
+          );
+        return shape(
+          `fill="none" stroke="var(--accent)" stroke-width="${1.5 / V.z}" stroke-dasharray="4 3" opacity="${o}"${rt}`,
+        );
       }
       const dot = (x, y) =>
         `<circle cx="${x}" cy="${y}" r="${6 / V.z}" fill="#fff" stroke="${AC}" stroke-width="${2 / V.z}"/>`;
+      const boxHandle = (x, y) =>
+        `<rect x="${x - 4 / V.z}" y="${y - 4 / V.z}" width="${8 / V.z}" height="${8 / V.z}" rx="${1.5 / V.z}" fill="var(--surface)" stroke="var(--accent)" stroke-width="${1.5 / V.z}"/>`;
+      const rotateHandle = (x, y) =>
+        `<circle cx="${x}" cy="${y}" r="${5 / V.z}" fill="var(--accent)" stroke="var(--surface)" stroke-width="${2 / V.z}"/>`;
       const mrect = (d) => [
         Math.min(d.p0.x, d.p1.x),
         Math.min(d.p0.y, d.p1.y),
@@ -2865,7 +2913,7 @@
       ];
       function overlay() {
         const t = 1 / V.z,
-          dash = `fill="none" stroke="${AC}" stroke-width="${t}" stroke-dasharray="4 3"`;
+          dash = `fill="none" stroke="var(--accent)" stroke-width="${t}" stroke-dasharray="4 3"`;
         let s = "";
         if (hover && isShape(hover)) s += ring(hover, 0.6);
         else if (hover && hover.t === "fill") {
@@ -2883,7 +2931,7 @@
           s += `<path d="${polyD(FH.poly)}" fill="${AC}" fill-opacity=".25" stroke="${AC}" stroke-width="${t}"/>`;
         sel.forEach((it) => {
           if (!items.includes(it) || it.hid) return;
-          if (isShape(it)) s += ring(it, 1);
+          if (isShape(it)) s += ring(it, 1, true);
           else if (it.t === "chev") {
             const g = chevAt(it);
             if (g)
@@ -2914,10 +2962,10 @@
               tp = rotP(it, 0, -it.h);
             s +=
               hpts(it)
-                .map((h) => dot(h.x, h.y))
+                .map((h) => boxHandle(h.x, h.y))
                 .join("") +
-              `<line x1="${tp.x}" y1="${tp.y}" x2="${rh.x}" y2="${rh.y}" stroke="${AC}" stroke-width="${t}"/>` +
-              dot(rh.x, rh.y);
+              `<line x1="${tp.x}" y1="${tp.y}" x2="${rh.x}" y2="${rh.y}" stroke="var(--surface)" stroke-width="${3 * t}"/><line x1="${tp.x}" y1="${tp.y}" x2="${rh.x}" y2="${rh.y}" stroke="var(--accent)" stroke-width="${t}"/>` +
+              rotateHandle(rh.x, rh.y);
           }
           if (it.cmp) {
             const a = ends(it)[0],
@@ -2930,8 +2978,8 @@
           if (rt) {
             const B = rt.B;
             s +=
-              `<rect x="${B[0] - 4}" y="${B[1] - 4}" width="${B[2] - B[0] + 8}" height="${B[3] - B[1] + 8}" ${dash}/><line x1="${rt.hx}" y1="${B[1] - 4}" x2="${rt.hx}" y2="${rt.hy}" stroke="${AC}" stroke-width="${t}"/>` +
-              dot(rt.hx, rt.hy);
+              `<rect x="${B[0] - 4}" y="${B[1] - 4}" width="${B[2] - B[0] + 8}" height="${B[3] - B[1] + 8}" ${dash}/><line x1="${rt.hx}" y1="${B[1] - 4}" x2="${rt.hx}" y2="${rt.hy}" stroke="var(--surface)" stroke-width="${3 * t}"/><line x1="${rt.hx}" y1="${B[1] - 4}" x2="${rt.hx}" y2="${rt.hy}" stroke="var(--accent)" stroke-width="${t}"/>` +
+              rotateHandle(rt.hx, rt.hy);
           }
         }
         if (AXG)
@@ -2944,7 +2992,7 @@
         });
         if (drag && drag.mode === "marq") {
           const r = mrect(drag);
-          s += `<rect x="${r[0]}" y="${r[1]}" width="${r[2] - r[0]}" height="${r[3] - r[1]}" fill="rgba(37,99,235,.12)" stroke="${AC}" stroke-width="${t}"/>`;
+          s += `<rect x="${r[0]}" y="${r[1]}" width="${r[2] - r[0]}" height="${r[3] - r[1]}" fill="var(--accent-soft)" fill-opacity=".55" stroke="var(--surface)" stroke-width="${3 * t}"/><rect x="${r[0]}" y="${r[1]}" width="${r[2] - r[0]}" height="${r[3] - r[1]}" fill="none" stroke="var(--accent)" stroke-width="${t}"/>`;
         }
         return s;
       }
